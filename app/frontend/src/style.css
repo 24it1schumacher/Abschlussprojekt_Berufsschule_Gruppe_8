@@ -430,7 +430,7 @@ a:focus-visible {
 
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 1.4rem;
   margin-top: 1.4rem;
@@ -852,11 +852,6 @@ a:focus-visible {
   text-align: center;
 }
 
-.account-rail {
-  display: grid;
-  gap: 1rem;
-}
-
 .account-panel {
   padding: 1.4rem;
 }
@@ -960,6 +955,11 @@ a:focus-visible {
   color: #78867e;
   font-size: 0.67rem;
   line-height: 1.45;
+}
+
+.record-card__copy .record-card__related {
+  color: var(--green);
+  font-weight: 750;
 }
 
 .status-badge {
@@ -1100,6 +1100,18 @@ a:focus-visible {
   box-shadow: 0 24px 80px rgb(12 31 23 / 25%);
 }
 
+.account-modal {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.account-dialog__actions,
+.account-dialog__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 .app-dialog::backdrop {
   background: rgb(13 31 24 / 58%);
   backdrop-filter: blur(3px);
@@ -1231,6 +1243,139 @@ a:focus-visible {
   width: min(68rem, calc(100vw - 2rem));
 }
 
+.staff-modal {
+  width: min(78rem, calc(100vw - 2rem));
+}
+
+.staff-filter-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: #f8faf7;
+}
+
+.staff-filter-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+.staff-count {
+  margin: 1rem 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.staff-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+}
+
+.staff-table {
+  width: 100%;
+  min-width: 58rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.staff-table th,
+.staff-table td {
+  padding: 0.8rem 0.75rem;
+  border-bottom: 1px solid #e8ede8;
+  vertical-align: middle;
+}
+
+.staff-table th {
+  color: #5d6e63;
+  background: #f7f9f6;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.staff-table td {
+  color: var(--ink);
+  font-size: 0.76rem;
+}
+
+.staff-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.staff-table__machine-name,
+.staff-table__machine-serial {
+  display: block;
+}
+
+.staff-table__machine-serial {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.staff-open-record {
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.staff-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.staff-pagination span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.staff-detail {
+  display: grid;
+  gap: 1rem;
+}
+
+.staff-detail h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.staff-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.staff-detail-facts > div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: #fbfcfa;
+}
+
+.staff-detail-facts dt {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.staff-detail-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
 .admin-refresh {
   margin-bottom: 0.6rem;
 }
@@ -1330,7 +1475,7 @@ a:focus-visible {
   }
 
   .content-grid {
-    grid-template-columns: minmax(0, 1fr) 285px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .main-nav {
@@ -1342,6 +1487,10 @@ a:focus-visible {
   }
 
   .machine-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .staff-filter-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1381,9 +1530,6 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .account-rail {
-    grid-row: 1;
-  }
 }
 
 @media (max-width: 560px) {
@@ -1483,7 +1629,9 @@ a:focus-visible {
   }
 
   .machine-filter-grid,
-  .booking-form__fields {
+  .booking-form__fields,
+  .staff-filter-form,
+  .staff-detail-facts {
     grid-template-columns: 1fr;
   }
 
@@ -1493,6 +1641,18 @@ a:focus-visible {
 
   .machine-filter-actions .button {
     width: 100%;
+  }
+
+  .staff-filter-actions {
+    flex-direction: column-reverse;
+  }
+
+  .staff-filter-actions .button {
+    width: 100%;
+  }
+
+  .staff-pagination .button {
+    padding-inline: 0.65rem;
   }
 
   .machine-portal__summary {

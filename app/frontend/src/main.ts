@@ -5,9 +5,12 @@ import {
   createReservation,
   getCurrentUser,
   getAdminAccounts,
+  getCustomers,
   getMachineTypes,
+  getRental,
   getRentalLocations,
   getRentals,
+  getReservation,
   getReservations,
   login,
   logout,
@@ -15,6 +18,7 @@ import {
   searchMachines,
   updateAdminAccount,
   type AdminAccount,
+  type Customer,
   type Machine,
   type MachineSearchFilters,
   type MachineType,
@@ -24,6 +28,30 @@ import {
   type UserSession,
 } from "./api";
 import "./style.css";
+
+interface StaffRecordBase {
+  id: number;
+  customerId: number;
+  machineTypeName: string;
+  serialNumber: string;
+  startAt: string;
+  endAt: string;
+  orderNumber: string | null;
+  reservationId: number | null;
+  createdAt: string;
+}
+
+type StaffRecord =
+  | (StaffRecordBase & {
+      kind: "RESERVATION";
+      status: Reservation["status"];
+      relatedRentalStatus: Rental["status"] | null;
+    })
+  | (StaffRecordBase & {
+      kind: "RENTAL";
+      status: Rental["status"];
+      relatedRentalStatus: null;
+    });
 
 const apiStatus = document.querySelector<HTMLParagraphElement>("#api-status");
 const catalogStatus = document.querySelector<HTMLParagraphElement>("#catalog-status");
@@ -46,7 +74,7 @@ const machinePortalLocation = document.querySelector<HTMLElement>("#machine-port
 const machinePortalYear = document.querySelector<HTMLElement>("#machine-portal-year");
 const machinePortalHours = document.querySelector<HTMLElement>("#machine-portal-hours");
 const bookingAccessStatus = document.querySelector<HTMLParagraphElement>("#booking-access-status");
-const bookingLoginLink = document.querySelector<HTMLAnchorElement>("#booking-login-link");
+const bookingLoginLink = document.querySelector<HTMLButtonElement>("#booking-login-link");
 const bookingForm = document.querySelector<HTMLFormElement>("#booking-form");
 const bookingFields = document.querySelector<HTMLFieldSetElement>("#booking-fields");
 const bookingFrom = document.querySelector<HTMLInputElement>("#booking-from");
@@ -64,7 +92,15 @@ const currentPassword = document.querySelector<HTMLInputElement>("#current-passw
 const newPassword = document.querySelector<HTMLInputElement>("#new-password");
 const passwordStatus = document.querySelector<HTMLParagraphElement>("#password-status");
 const logoutButton = document.querySelector<HTMLButtonElement>("#logout-button");
+const accountNav = document.querySelector<HTMLButtonElement>("#account-nav");
+const accountDialog = document.querySelector<HTMLDialogElement>("#account-center");
+const accountClose = document.querySelector<HTMLButtonElement>("#account-close");
+const accountLogoutButton = document.querySelector<HTMLButtonElement>("#account-logout-button");
+const accountDialogStatus = document.querySelector<HTMLParagraphElement>("#account-dialog-status");
 const accountSection = document.querySelector<HTMLElement>("#account-section");
+const staffAccountSection = document.querySelector<HTMLElement>("#staff-account-section");
+const staffAccountOpen = document.querySelector<HTMLButtonElement>("#staff-account-open");
+const adminAccountOpen = document.querySelector<HTMLButtonElement>("#admin-account-open");
 const reservationList = document.querySelector<HTMLUListElement>("#reservation-list");
 const rentalList = document.querySelector<HTMLUListElement>("#rental-list");
 const accountStatus = document.querySelector<HTMLParagraphElement>("#account-status");
@@ -74,6 +110,28 @@ const adminClose = document.querySelector<HTMLButtonElement>("#admin-close");
 const adminRefresh = document.querySelector<HTMLButtonElement>("#admin-refresh");
 const adminStatus = document.querySelector<HTMLParagraphElement>("#admin-status");
 const adminAccountList = document.querySelector<HTMLUListElement>("#admin-account-list");
+const staffNav = document.querySelector<HTMLButtonElement>("#staff-nav");
+const staffSection = document.querySelector<HTMLDialogElement>("#staff-center");
+const staffClose = document.querySelector<HTMLButtonElement>("#staff-close");
+const staffRefresh = document.querySelector<HTMLButtonElement>("#staff-refresh");
+const staffFilterForm = document.querySelector<HTMLFormElement>("#staff-filter-form");
+const staffStatusFilter = document.querySelector<HTMLSelectElement>("#staff-status-filter");
+const staffCustomerFilter = document.querySelector<HTMLSelectElement>("#staff-customer-filter");
+const staffPeriodFrom = document.querySelector<HTMLInputElement>("#staff-period-from");
+const staffPeriodUntil = document.querySelector<HTMLInputElement>("#staff-period-until");
+const staffFilterReset = document.querySelector<HTMLButtonElement>("#staff-filter-reset");
+const staffStatus = document.querySelector<HTMLParagraphElement>("#staff-status");
+const staffListView = document.querySelector<HTMLElement>("#staff-list-view");
+const staffRecordList = document.querySelector<HTMLTableSectionElement>("#staff-record-list");
+const staffCount = document.querySelector<HTMLParagraphElement>("#staff-count");
+const staffEmpty = document.querySelector<HTMLParagraphElement>("#staff-empty");
+const staffPagePrevious = document.querySelector<HTMLButtonElement>("#staff-page-previous");
+const staffPageNext = document.querySelector<HTMLButtonElement>("#staff-page-next");
+const staffPageLabel = document.querySelector<HTMLSpanElement>("#staff-page-label");
+const staffDetailView = document.querySelector<HTMLElement>("#staff-detail-view");
+const staffDetailBack = document.querySelector<HTMLButtonElement>("#staff-detail-back");
+const staffDetailHeading = document.querySelector<HTMLHeadingElement>("#staff-detail-heading");
+const staffDetailFacts = document.querySelector<HTMLDListElement>("#staff-detail-facts");
 
 if (
   !apiStatus || !catalogStatus || !machineList || !machineSearch || !machineFilterForm || !machineTypeFilter || !locationFilter
@@ -83,8 +141,15 @@ if (
   || !bookingAccessStatus || !bookingLoginLink || !bookingForm || !bookingFields || !bookingFrom || !bookingUntil
   || !bookingSubmit || !bookingStatus || !loginSection || !loginForm || !loginEmail || !loginPassword
   || !loginStatus || !passwordSection || !passwordForm || !currentPassword || !newPassword || !passwordStatus
-  || !logoutButton || !accountSection || !reservationList || !rentalList || !accountStatus
+  || !logoutButton || !accountNav || !accountDialog || !accountClose || !accountLogoutButton || !accountDialogStatus
+  || !accountSection || !staffAccountSection || !staffAccountOpen || !adminAccountOpen
+  || !reservationList || !rentalList || !accountStatus
   || !adminNav || !adminSection || !adminClose || !adminRefresh || !adminStatus || !adminAccountList
+  || !staffNav || !staffSection || !staffClose || !staffRefresh || !staffFilterForm
+  || !staffStatusFilter || !staffCustomerFilter || !staffPeriodFrom || !staffPeriodUntil
+  || !staffFilterReset || !staffStatus || !staffListView || !staffRecordList || !staffCount || !staffEmpty
+  || !staffPagePrevious || !staffPageNext || !staffPageLabel || !staffDetailView || !staffDetailBack
+  || !staffDetailHeading || !staffDetailFacts
 ) {
   throw new Error("Die benötigten Elemente der Seite wurden nicht gefunden.");
 }
@@ -129,7 +194,15 @@ const elements = {
   newPassword,
   passwordStatus,
   logoutButton,
+  accountNav,
+  accountDialog,
+  accountClose,
+  accountLogoutButton,
+  accountDialogStatus,
   accountSection,
+  staffAccountSection,
+  staffAccountOpen,
+  adminAccountOpen,
   reservationList,
   rentalList,
   accountStatus,
@@ -139,6 +212,28 @@ const elements = {
   adminRefresh,
   adminStatus,
   adminAccountList,
+  staffNav,
+  staffSection,
+  staffClose,
+  staffRefresh,
+  staffFilterForm,
+  staffStatusFilter,
+  staffCustomerFilter,
+  staffPeriodFrom,
+  staffPeriodUntil,
+  staffFilterReset,
+  staffStatus,
+  staffListView,
+  staffRecordList,
+  staffCount,
+  staffEmpty,
+  staffPagePrevious,
+  staffPageNext,
+  staffPageLabel,
+  staffDetailView,
+  staffDetailBack,
+  staffDetailHeading,
+  staffDetailFacts,
 };
 
 const reservationLabels: Record<Reservation["status"], string> = {
@@ -160,6 +255,11 @@ let catalogMachines: Machine[] = [];
 let appliedMachineFilters: MachineSearchFilters = {};
 let currentSession: UserSession | null = null;
 let selectedMachine: Machine | null = null;
+let staffRecords: StaffRecord[] = [];
+let staffCustomers: Customer[] = [];
+let staffCurrentPage = 0;
+
+const staffPageSize = 10;
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString("de-DE");
@@ -369,6 +469,15 @@ function renderReservations(reservations: Reservation[]): void {
       `status-badge status-badge--${reservation.status.toLowerCase()}`,
       reservationLabels[reservation.status],
     );
+    if (reservation.orderNumber && reservation.rentalStatus) {
+      copy.append(
+        createTextElement(
+          "span",
+          "record-card__related",
+          `Auftrag ${reservation.orderNumber} · ${rentalLabels[reservation.rentalStatus]}`,
+        ),
+      );
+    }
     item.append(copy, status);
     return item;
   });
@@ -399,6 +508,243 @@ function renderRentals(rentals: Rental[]): void {
     return item;
   });
   elements.rentalList.replaceChildren(...items);
+}
+
+function hasStaffAccess(session: UserSession | null): boolean {
+  return session !== null
+    && (session.roles.includes("EMPLOYEE") || session.roles.includes("ADMIN"))
+    && !session.passwordChangeRequired;
+}
+
+function toStaffReservation(reservation: Reservation): StaffRecord {
+  return {
+    kind: "RESERVATION",
+    id: reservation.id,
+    customerId: reservation.customerId,
+    machineTypeName: reservation.machineTypeName,
+    serialNumber: reservation.serialNumber,
+    startAt: reservation.startAt,
+    endAt: reservation.endAt,
+    status: reservation.status,
+    orderNumber: reservation.orderNumber,
+    reservationId: reservation.id,
+    relatedRentalStatus: reservation.rentalStatus,
+    createdAt: reservation.createdAt,
+  };
+}
+
+function toStaffRental(rental: Rental): StaffRecord {
+  return {
+    kind: "RENTAL",
+    id: rental.id,
+    customerId: rental.customerId,
+    machineTypeName: rental.machineTypeName,
+    serialNumber: rental.serialNumber,
+    startAt: rental.startAt,
+    endAt: rental.endAt,
+    status: rental.status,
+    orderNumber: rental.orderNumber,
+    reservationId: rental.reservationId,
+    relatedRentalStatus: null,
+    createdAt: rental.createdAt,
+  };
+}
+
+function staffStatusLabel(record: StaffRecord): string {
+  return record.kind === "RESERVATION"
+    ? reservationLabels[record.status]
+    : rentalLabels[record.status];
+}
+
+function staffCustomerName(customerId: number): string {
+  const customer = staffCustomers.find((item) => item.id === customerId);
+  if (!customer) return `Kunde #${customerId}`;
+  const personName = `${customer.firstName} ${customer.lastName}`.trim();
+  return customer.companyName ? `${customer.companyName} · ${personName}` : personName;
+}
+
+function filteredStaffRecords(): StaffRecord[] {
+  const statusValue = elements.staffStatusFilter.value;
+  const customerValue = elements.staffCustomerFilter.value;
+  const fromValue = elements.staffPeriodFrom.value;
+  const untilValue = elements.staffPeriodUntil.value;
+  if (fromValue && untilValue && fromValue > untilValue) {
+    throw new Error("Das Ende des Zeitraums muss am selben oder nach dem Beginn liegen.");
+  }
+
+  const from = fromValue ? new Date(`${fromValue}T00:00:00`) : null;
+  const until = untilValue ? new Date(`${untilValue}T00:00:00`) : null;
+  if (until) until.setDate(until.getDate() + 1);
+  const customerId = customerValue ? Number(customerValue) : null;
+
+  return staffRecords.filter((record) => {
+    if (statusValue && `${record.kind}:${record.status}` !== statusValue) return false;
+    if (customerId !== null && record.customerId !== customerId) return false;
+    const recordStart = new Date(record.startAt);
+    const recordEnd = new Date(record.endAt);
+    if (from && recordEnd <= from) return false;
+    if (until && recordStart >= until) return false;
+    return true;
+  });
+}
+
+function renderStaffRecords(): void {
+  let matches: StaffRecord[];
+  try {
+    matches = filteredStaffRecords();
+  } catch (error) {
+    elements.staffStatus.textContent = error instanceof Error
+      ? error.message
+      : "Die Filter konnten nicht angewendet werden.";
+    return;
+  }
+
+  elements.staffStatus.textContent = "";
+  const pageCount = Math.max(1, Math.ceil(matches.length / staffPageSize));
+  staffCurrentPage = Math.min(staffCurrentPage, pageCount - 1);
+  const pageRecords = matches.slice(
+    staffCurrentPage * staffPageSize,
+    (staffCurrentPage + 1) * staffPageSize,
+  );
+  const rows = pageRecords.map((record) => {
+    const row = document.createElement("tr");
+    const typeCell = createTextElement(
+      "td",
+      "",
+      record.kind === "RESERVATION" ? "Reservierung" : "Auftrag",
+    );
+    const statusCell = document.createElement("td");
+    statusCell.append(
+      createTextElement(
+        "span",
+        `status-badge status-badge--${record.status.toLowerCase()}`,
+        staffStatusLabel(record),
+      ),
+    );
+    const customerCell = createTextElement("td", "", staffCustomerName(record.customerId));
+    const machineCell = document.createElement("td");
+    machineCell.append(
+      createTextElement("strong", "staff-table__machine-name", record.machineTypeName),
+      createTextElement("span", "staff-table__machine-serial", record.serialNumber),
+    );
+    const periodCell = createTextElement(
+      "td",
+      "",
+      `${formatDate(record.startAt)} bis ${formatDate(record.endAt)}`,
+    );
+    const actionCell = document.createElement("td");
+    const openButton = createTextElement("button", "button button--quiet staff-open-record", "Öffnen");
+    openButton.type = "button";
+    openButton.addEventListener("click", () => void openStaffRecord(record));
+    actionCell.append(openButton);
+    row.append(typeCell, statusCell, customerCell, machineCell, periodCell, actionCell);
+    return row;
+  });
+  elements.staffRecordList.replaceChildren(...rows);
+  elements.staffCount.textContent = `${matches.length} Vorgang${matches.length === 1 ? "" : "e"} gefunden`;
+  elements.staffEmpty.hidden = matches.length > 0;
+  elements.staffPageLabel.textContent = `Seite ${staffCurrentPage + 1} von ${pageCount}`;
+  elements.staffPagePrevious.disabled = staffCurrentPage === 0;
+  elements.staffPageNext.disabled = staffCurrentPage >= pageCount - 1;
+}
+
+function populateStaffCustomerFilter(): void {
+  const selectedCustomer = elements.staffCustomerFilter.value;
+  const options = [new Option("Alle Kunden", "")];
+  for (const customer of [...staffCustomers].sort((a, b) =>
+    staffCustomerName(a.id).localeCompare(staffCustomerName(b.id), "de"),
+  )) {
+    options.push(new Option(staffCustomerName(customer.id), String(customer.id)));
+  }
+  elements.staffCustomerFilter.replaceChildren(...options);
+  if (staffCustomers.some((customer) => String(customer.id) === selectedCustomer)) {
+    elements.staffCustomerFilter.value = selectedCustomer;
+  }
+}
+
+function addStaffDetail(label: string, value: string): void {
+  const fact = document.createElement("div");
+  fact.append(
+    createTextElement("dt", "", label),
+    createTextElement("dd", "", value || "—"),
+  );
+  elements.staffDetailFacts.append(fact);
+}
+
+async function openStaffRecord(record: StaffRecord): Promise<void> {
+  if (!hasStaffAccess(currentSession)) return;
+  elements.staffListView.hidden = true;
+  elements.staffDetailView.hidden = false;
+  elements.staffStatus.textContent = "Details werden geladen …";
+  elements.staffDetailHeading.textContent =
+    record.kind === "RESERVATION" ? `Reservierung #${record.id}` : `Auftrag ${record.orderNumber ?? `#${record.id}`}`;
+  elements.staffDetailFacts.replaceChildren();
+
+  try {
+    const latestRecord = record.kind === "RESERVATION"
+      ? toStaffReservation(await getReservation(record.id))
+      : toStaffRental(await getRental(record.id));
+    const customer = staffCustomers.find((item) => item.id === latestRecord.customerId);
+    addStaffDetail("Art", latestRecord.kind === "RESERVATION" ? "Reservierung" : "Auftrag");
+    addStaffDetail("Status", staffStatusLabel(latestRecord));
+    addStaffDetail("Kunde", staffCustomerName(latestRecord.customerId));
+    if (customer) {
+      addStaffDetail("Kundennummer", customer.customerNumber);
+      if (customer.email) addStaffDetail("E-Mail", customer.email);
+      if (customer.phone) addStaffDetail("Telefon", customer.phone);
+    }
+    addStaffDetail("Maschine", latestRecord.machineTypeName);
+    addStaffDetail("Inventarnummer", latestRecord.serialNumber);
+    addStaffDetail("Mietbeginn", formatDate(latestRecord.startAt));
+    addStaffDetail("Mietende", formatDate(latestRecord.endAt));
+    if (latestRecord.kind === "RESERVATION") {
+      addStaffDetail("Auftrag", latestRecord.orderNumber
+        ? `${latestRecord.orderNumber} · ${latestRecord.relatedRentalStatus
+          ? rentalLabels[latestRecord.relatedRentalStatus]
+          : "Status unbekannt"}`
+        : "Noch kein Auftrag angelegt");
+    } else {
+      addStaffDetail("Reservierung", `#${latestRecord.reservationId}`);
+      addStaffDetail("Auftragsnummer", latestRecord.orderNumber ?? "—");
+    }
+    addStaffDetail("Erstellt am", formatDate(latestRecord.createdAt));
+    elements.staffStatus.textContent = "";
+  } catch (error) {
+    elements.staffStatus.textContent = error instanceof Error
+      ? error.message
+      : "Der Vorgang konnte nicht geladen werden.";
+  }
+}
+
+async function refreshStaffCenter(): Promise<void> {
+  if (!hasStaffAccess(currentSession)) {
+    elements.staffStatus.textContent = "Der Mitarbeiterbereich ist nur für angemeldete Mitarbeitende verfügbar.";
+    return;
+  }
+
+  elements.staffStatus.textContent = "Vorgänge werden geladen …";
+  try {
+    const [reservations, rentals, customers] = await Promise.all([
+      getReservations(),
+      getRentals(),
+      getCustomers(),
+    ]);
+    staffCustomers = customers;
+    staffRecords = [
+      ...reservations.map(toStaffReservation),
+      ...rentals.map(toStaffRental),
+    ].sort((a, b) => a.startAt.localeCompare(b.startAt));
+    populateStaffCustomerFilter();
+    staffCurrentPage = 0;
+    elements.staffListView.hidden = false;
+    elements.staffDetailView.hidden = true;
+    renderStaffRecords();
+    elements.staffStatus.textContent = "";
+  } catch (error) {
+    elements.staffStatus.textContent = error instanceof Error
+      ? error.message
+      : "Reservierungen und Aufträge konnten nicht geladen werden.";
+  }
 }
 
 function renderAdminAccounts(accounts: AdminAccount[], currentUserId: number): void {
@@ -659,24 +1005,39 @@ async function refreshAccount(): Promise<void> {
   }
 }
 
+function openAccountCenter(): void {
+  elements.accountDialogStatus.textContent = "";
+  if (!elements.accountDialog.open) elements.accountDialog.showModal();
+  if (currentSession?.roles.includes("CUSTOMER") && !currentSession.passwordChangeRequired) {
+    void refreshAccount();
+  }
+}
+
 async function showSession(session: UserSession): Promise<void> {
   currentSession = session;
+  elements.accountDialogStatus.textContent = "";
   elements.loginSection.hidden = true;
   elements.logoutButton.hidden = false;
+  elements.accountLogoutButton.hidden = false;
   const isAdmin = session.roles.includes("ADMIN");
   elements.adminNav.hidden = !isAdmin || session.passwordChangeRequired;
+  elements.staffNav.hidden = !hasStaffAccess(session);
   elements.apiStatus.textContent = `Angemeldet: ${session.email}`;
   elements.apiStatus.dataset.state = "connected";
 
   if (session.passwordChangeRequired) {
     elements.passwordSection.hidden = false;
     elements.accountSection.hidden = true;
+    elements.staffAccountSection.hidden = true;
     return;
   }
 
   elements.passwordSection.hidden = true;
-  elements.accountSection.hidden = false;
-  await refreshAccount();
+  const isCustomer = session.roles.includes("CUSTOMER");
+  elements.accountSection.hidden = !isCustomer;
+  elements.staffAccountSection.hidden = !hasStaffAccess(session);
+  elements.adminAccountOpen.hidden = !isAdmin;
+  if (isCustomer) await refreshAccount();
 }
 
 function showLoggedOut(message = ""): void {
@@ -684,11 +1045,17 @@ function showLoggedOut(message = ""): void {
   selectedMachine = null;
   if (elements.machinePortal.open) elements.machinePortal.close();
   if (elements.adminSection.open) elements.adminSection.close();
+  if (elements.staffSection.open) elements.staffSection.close();
   elements.loginSection.hidden = false;
   elements.passwordSection.hidden = true;
   elements.accountSection.hidden = true;
+  elements.staffAccountSection.hidden = true;
+  elements.adminAccountOpen.hidden = true;
   elements.adminNav.hidden = true;
+  elements.staffNav.hidden = true;
   elements.logoutButton.hidden = true;
+  elements.accountLogoutButton.hidden = true;
+  elements.accountDialogStatus.textContent = message;
   elements.apiStatus.textContent = message || "Backend und Datenbank verbunden";
   elements.apiStatus.dataset.state = "connected";
 }
@@ -759,7 +1126,40 @@ elements.machinePortalClose.addEventListener("click", () => elements.machinePort
 elements.machinePortal.addEventListener("click", (event: MouseEvent) => {
   if (event.target === elements.machinePortal) elements.machinePortal.close();
 });
-elements.bookingLoginLink.addEventListener("click", () => elements.machinePortal.close());
+elements.accountNav.addEventListener("click", openAccountCenter);
+elements.accountClose.addEventListener("click", () => elements.accountDialog.close());
+elements.accountDialog.addEventListener("click", (event: MouseEvent) => {
+  if (event.target === elements.accountDialog) elements.accountDialog.close();
+});
+async function openAdminCenter(): Promise<void> {
+  const session = currentSession;
+  if (!session?.roles.includes("ADMIN")) return;
+  if (!elements.adminSection.open) elements.adminSection.showModal();
+  elements.adminStatus.textContent = "";
+  await refreshAdminAccounts(session.userId);
+}
+
+async function openStaffCenter(): Promise<void> {
+  if (!hasStaffAccess(currentSession)) return;
+  if (!elements.staffSection.open) elements.staffSection.showModal();
+  elements.staffStatus.textContent = "";
+  elements.staffListView.hidden = false;
+  elements.staffDetailView.hidden = true;
+  await refreshStaffCenter();
+}
+
+elements.staffAccountOpen.addEventListener("click", () => {
+  elements.accountDialog.close();
+  void openStaffCenter();
+});
+elements.adminAccountOpen.addEventListener("click", () => {
+  elements.accountDialog.close();
+  void openAdminCenter();
+});
+elements.bookingLoginLink.addEventListener("click", () => {
+  elements.machinePortal.close();
+  openAccountCenter();
+});
 elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
   event.preventDefault();
   const session = currentSession;
@@ -804,11 +1204,39 @@ elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
     elements.bookingSubmit.disabled = false;
   }
 });
-elements.adminNav.addEventListener("click", async () => {
-  if (!currentSession?.roles.includes("ADMIN")) return;
-  if (!elements.adminSection.open) elements.adminSection.showModal();
-  elements.adminStatus.textContent = "";
-  await refreshAdminAccounts(currentSession.userId);
+elements.adminNav.addEventListener("click", () => void openAdminCenter());
+elements.staffNav.addEventListener("click", () => void openStaffCenter());
+elements.staffClose.addEventListener("click", () => elements.staffSection.close());
+elements.staffSection.addEventListener("click", (event: MouseEvent) => {
+  if (event.target === elements.staffSection) elements.staffSection.close();
+});
+elements.staffRefresh.addEventListener("click", () => void refreshStaffCenter());
+elements.staffFilterForm.addEventListener("submit", (event: SubmitEvent) => {
+  event.preventDefault();
+  staffCurrentPage = 0;
+  renderStaffRecords();
+});
+elements.staffFilterReset.addEventListener("click", () => {
+  elements.staffStatusFilter.value = "";
+  elements.staffCustomerFilter.value = "";
+  elements.staffPeriodFrom.value = "";
+  elements.staffPeriodUntil.value = "";
+  staffCurrentPage = 0;
+  renderStaffRecords();
+});
+elements.staffPagePrevious.addEventListener("click", () => {
+  if (staffCurrentPage > 0) {
+    staffCurrentPage -= 1;
+    renderStaffRecords();
+  }
+});
+elements.staffPageNext.addEventListener("click", () => {
+  staffCurrentPage += 1;
+  renderStaffRecords();
+});
+elements.staffDetailBack.addEventListener("click", () => {
+  elements.staffDetailView.hidden = true;
+  elements.staffListView.hidden = false;
 });
 elements.adminClose.addEventListener("click", () => elements.adminSection.close());
 elements.adminSection.addEventListener("click", (event: MouseEvent) => {
@@ -838,13 +1266,18 @@ elements.passwordForm.addEventListener("submit", async (event: SubmitEvent) => {
   }
 });
 
-elements.logoutButton.addEventListener("click", async () => {
+async function signOut(): Promise<void> {
   try {
     await logout();
     showLoggedOut("Du wurdest abgemeldet.");
   } catch (error) {
-    elements.apiStatus.textContent = error instanceof Error ? error.message : "Abmelden fehlgeschlagen.";
+    const message = error instanceof Error ? error.message : "Abmelden fehlgeschlagen.";
+    elements.apiStatus.textContent = message;
+    elements.accountDialogStatus.textContent = message;
   }
-});
+}
+
+elements.logoutButton.addEventListener("click", () => void signOut());
+elements.accountLogoutButton.addEventListener("click", () => void signOut());
 
 void initialize();

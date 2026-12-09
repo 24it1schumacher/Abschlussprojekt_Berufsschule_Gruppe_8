@@ -166,6 +166,9 @@ public class AccountRepository {
                 Long.class,
                 roleCode
         );
+        if (roleId == null) {
+            throw new IllegalStateException("The role lookup did not return an ID for " + roleCode + ".");
+        }
         Long userId = jdbcTemplate.queryForObject(
                 """
                 INSERT INTO app_user (email, password_hash, customer_id, password_change_required)
@@ -177,6 +180,9 @@ public class AccountRepository {
                 passwordHash,
                 customerId
         );
+        if (userId == null) {
+            throw new IllegalStateException("The account insert did not return an ID.");
+        }
         jdbcTemplate.update(
                 "INSERT INTO app_user_role (user_id, role_id) VALUES (?, ?)",
                 userId,

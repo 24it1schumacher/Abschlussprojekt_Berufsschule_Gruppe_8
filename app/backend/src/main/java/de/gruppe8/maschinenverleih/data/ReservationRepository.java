@@ -65,6 +65,9 @@ public class ReservationRepository {
                 endAt,
                 actorUserId
         );
+        if (id == null) {
+            throw new IllegalStateException("The reservation insert did not return an ID.");
+        }
         writeAudit(actorUserId, "RESERVATION", id, "CREATED", "{\"status\":\"REQUESTED\"}");
         return findById(id, null);
     }
@@ -115,6 +118,9 @@ public class ReservationRepository {
                 id,
                 orderNumber
         );
+        if (rentalId == null) {
+            throw new IllegalStateException("The rental insert did not return an ID.");
+        }
         writeAudit(actorUserId, "RENTAL", rentalId, "CREATED", "{\"status\":\"OPEN\"}");
         return findById(id, null);
     }

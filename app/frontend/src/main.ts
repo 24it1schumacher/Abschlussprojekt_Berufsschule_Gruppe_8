@@ -2,6 +2,7 @@ import {
   changePassword,
   checkDatabase,
   checkHealth,
+  confirmReservation,
   createReservation,
   getCurrentUser,
   getAdminAccounts,
@@ -132,6 +133,7 @@ const staffDetailView = document.querySelector<HTMLElement>("#staff-detail-view"
 const staffDetailBack = document.querySelector<HTMLButtonElement>("#staff-detail-back");
 const staffDetailHeading = document.querySelector<HTMLHeadingElement>("#staff-detail-heading");
 const staffDetailFacts = document.querySelector<HTMLDListElement>("#staff-detail-facts");
+const staffReservationConfirm = document.querySelector<HTMLButtonElement>("#staff-reservation-confirm");
 
 if (
   !apiStatus || !catalogStatus || !machineList || !machineSearch || !machineFilterForm || !machineTypeFilter || !locationFilter
@@ -149,7 +151,7 @@ if (
   || !staffStatusFilter || !staffCustomerFilter || !staffPeriodFrom || !staffPeriodUntil
   || !staffFilterReset || !staffStatus || !staffListView || !staffRecordList || !staffCount || !staffEmpty
   || !staffPagePrevious || !staffPageNext || !staffPageLabel || !staffDetailView || !staffDetailBack
-  || !staffDetailHeading || !staffDetailFacts
+  || !staffDetailHeading || !staffDetailFacts || !staffReservationConfirm
 ) {
   throw new Error("Die benötigten Elemente der Seite wurden nicht gefunden.");
 }
@@ -234,6 +236,7 @@ const elements = {
   staffDetailBack,
   staffDetailHeading,
   staffDetailFacts,
+  staffReservationConfirm,
 };
 
 const reservationLabels: Record<Reservation["status"], string> = {
@@ -258,6 +261,7 @@ let selectedMachine: Machine | null = null;
 let staffRecords: StaffRecord[] = [];
 let staffCustomers: Customer[] = [];
 let staffCurrentPage = 0;
+let selectedStaffReservationId: number | null = null;
 
 const staffPageSize = 10;
 
@@ -403,6 +407,30 @@ function renderMachines(machines: Machine[]): void {
   elements.machineList.replaceChildren(...items);
 }
 
+function updateBookingAccess(): void {
+  const session = currentSession;
+  const hasCustomerRole = session?.roles.includes("CUSTOMER") ?? false;
+  const isCustomer = session !== null
+    && hasCustomerRole
+    && session.customerId !== null
+    && !session.passwordChangeRequired;
+  elements.bookingFields.disabled = !isCustomer;
+  elements.bookingLoginLink.hidden = session !== null;
+
+  if (!session) {
+    elements.bookingAccessStatus.textContent = "Melde dich mit einem Kundenkonto an, um eine Reservierung anzufragen.";
+  } else if (isCustomer) {
+    elements.bookingAccessStatus.textContent = "Wähle den gewünschten Zeitraum für deine Reservierungsanfrage.";
+  } else if (hasCustomerRole) {
+    elements.bookingAccessStatus.textContent = session.passwordChangeRequired
+      ? "Ändere zuerst dein temporäres Passwort, bevor du eine Reservierung anfragst."
+      : "Dein Kundenkonto ist keinem Kundendatensatz zugeordnet. Bitte wende dich an das Verleihteam.";
+  } else {
+    elements.bookingAccessStatus.textContent =
+      "Du bist als Mitarbeiter oder Admin angemeldet. Kundenreservierungen benötigen ein Kundenkonto. Bei parallelen Tests mit verschiedenen Rollen nutze getrennte Browserprofile.";
+  }
+}
+
 function openMachinePortal(machine: Machine): void {
   selectedMachine = machine;
   elements.machinePortalType.textContent = `Maschine · ${machine.serialNumber}`;
@@ -423,25 +451,7 @@ function openMachinePortal(machine: Machine): void {
   elements.bookingUntil.value = elements.availabilityUntil.value;
   elements.bookingUntil.min = elements.bookingFrom.value || elements.bookingFrom.min;
 
-  const hasCustomerRole = currentSession?.roles.includes("CUSTOMER") ?? false;
-  const isCustomer = hasCustomerRole
-    && currentSession?.customerId !== null
-    && !currentSession?.passwordChangeRequired;
-  elements.bookingFields.disabled = !isCustomer;
-  elements.bookingLoginLink.hidden = currentSession !== null;
-  if (!currentSession) {
-    elements.bookingAccessStatus.textContent = "Melde dich mit einem Kundenkonto an, um eine Reservierung anzufragen.";
-  } else if (isCustomer) {
-    elements.bookingAccessStatus.textContent = "Wähle den gewünschten Zeitraum für deine Reservierungsanfrage.";
-  } else if (hasCustomerRole) {
-    elements.bookingAccessStatus.textContent = currentSession?.passwordChangeRequired
-      ? "Ändere zuerst dein temporäres Passwort, bevor du eine Reservierung anfragst."
-      : "Dein Kundenkonto ist keinem Kundendatensatz zugeordnet. Bitte wende dich an das Verleihteam.";
-  } else {
-    elements.bookingAccessStatus.textContent =
-      "Das Buchungsportal ist für Kundenkonten vorgesehen. Mitarbeitende können Anfragen über die Verwaltungs-API anlegen.";
-  }
-
+  updateBookingAccess();
   if (!elements.machinePortal.open) elements.machinePortal.showModal();
 }
 
@@ -673,6 +683,8 @@ function addStaffDetail(label: string, value: string): void {
 
 async function openStaffRecord(record: StaffRecord): Promise<void> {
   if (!hasStaffAccess(currentSession)) return;
+  selectedStaffReservationId = null;
+  elements.staffReservationConfirm.hidden = true;
   elements.staffListView.hidden = true;
   elements.staffDetailView.hidden = false;
   elements.staffStatus.textContent = "Details werden geladen …";
@@ -703,6 +715,10 @@ async function openStaffRecord(record: StaffRecord): Promise<void> {
           ? rentalLabels[latestRecord.relatedRentalStatus]
           : "Status unbekannt"}`
         : "Noch kein Auftrag angelegt");
+      if (latestRecord.status === "REQUESTED") {
+        selectedStaffReservationId = latestRecord.id;
+        elements.staffReservationConfirm.hidden = false;
+      }
     } else {
       addStaffDetail("Reservierung", `#${latestRecord.reservationId}`);
       addStaffDetail("Auftragsnummer", latestRecord.orderNumber ?? "—");
@@ -722,6 +738,8 @@ async function refreshStaffCenter(): Promise<void> {
     return;
   }
 
+  selectedStaffReservationId = null;
+  elements.staffReservationConfirm.hidden = true;
   elements.staffStatus.textContent = "Vorgänge werden geladen …";
   try {
     const [reservations, rentals, customers] = await Promise.all([
@@ -1015,6 +1033,7 @@ function openAccountCenter(): void {
 
 async function showSession(session: UserSession): Promise<void> {
   currentSession = session;
+  if (selectedMachine) updateBookingAccess();
   elements.accountDialogStatus.textContent = "";
   elements.loginSection.hidden = true;
   elements.logoutButton.hidden = false;
@@ -1164,7 +1183,12 @@ elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
   event.preventDefault();
   const session = currentSession;
   const machine = selectedMachine;
-  if (!session?.roles.includes("CUSTOMER") || session.customerId === null || !machine) {
+  if (
+    !session?.roles.includes("CUSTOMER")
+    || session.customerId === null
+    || session.passwordChangeRequired
+    || !machine
+  ) {
     elements.bookingStatus.textContent = "Melde dich mit einem verknüpften Kundenkonto an, um fortzufahren.";
     return;
   }
@@ -1187,6 +1211,22 @@ elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
   elements.bookingStatus.textContent = "";
   elements.bookingSubmit.disabled = true;
   try {
+    const activeSession = await getCurrentUser();
+    if (
+      activeSession.userId !== session.userId
+      || activeSession.customerId !== session.customerId
+      || !activeSession.roles.includes("CUSTOMER")
+      || activeSession.passwordChangeRequired
+    ) {
+      await showSession(activeSession);
+      updateBookingAccess();
+      elements.bookingStatus.textContent = activeSession.userId !== session.userId
+        ? "Die Anmeldung wurde in einem anderen Browser-Tab gewechselt. Die Anfrage wurde nicht gesendet. Melde dich hier erneut als Kunde an oder verwende für parallele Rollen getrennte Browserprofile."
+        : "Der Server erkennt die aktive Anmeldung nicht als Kundenkonto. Die Anfrage wurde nicht gesendet; melde dich mit dem verknüpften Kundenkonto an.";
+      return;
+    }
+    currentSession = activeSession;
+    updateBookingAccess();
     const reservation = await createReservation({
       machineId: machine.id,
       startAt: toApiDateTime(elements.bookingFrom.value),
@@ -1197,9 +1237,10 @@ elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
       + `bis ${formatDate(reservation.endAt)} wurde übermittelt. Ein Mitarbeitender bestätigt die Anfrage.`;
     await Promise.all([refreshAccount(), refreshCatalog(appliedMachineFilters)]);
   } catch (error) {
-    elements.bookingStatus.textContent = error instanceof Error
-      ? error.message
-      : "Die Reservierung konnte nicht angefragt werden.";
+    const message = error instanceof Error ? error.message : "Die Reservierung konnte nicht angefragt werden.";
+    elements.bookingStatus.textContent = message.includes("Kunden-ID")
+      ? "Der Server erkennt diese Anmeldung als Mitarbeiterkonto. Prüfe, ob du in diesem Browser-Tab mit dem Kundenkonto angemeldet bist; nutze für parallele Rollen getrennte Browserprofile."
+      : message;
   } finally {
     elements.bookingSubmit.disabled = false;
   }
@@ -1235,8 +1276,31 @@ elements.staffPageNext.addEventListener("click", () => {
   renderStaffRecords();
 });
 elements.staffDetailBack.addEventListener("click", () => {
+  selectedStaffReservationId = null;
+  elements.staffReservationConfirm.hidden = true;
   elements.staffDetailView.hidden = true;
   elements.staffListView.hidden = false;
+});
+elements.staffReservationConfirm.addEventListener("click", async () => {
+  const reservationId = selectedStaffReservationId;
+  if (reservationId === null || !hasStaffAccess(currentSession)) return;
+
+  elements.staffReservationConfirm.disabled = true;
+  elements.staffStatus.textContent = "Reservierung wird bestätigt …";
+  try {
+    await confirmReservation(reservationId);
+    selectedStaffReservationId = null;
+    await refreshStaffCenter();
+    if (!elements.staffStatus.textContent) {
+      elements.staffStatus.textContent = "Reservierung bestätigt. Der zugehörige Auftrag wurde angelegt.";
+    }
+  } catch (error) {
+    elements.staffStatus.textContent = error instanceof Error
+      ? error.message
+      : "Die Reservierung konnte nicht bestätigt werden.";
+  } finally {
+    elements.staffReservationConfirm.disabled = false;
+  }
 });
 elements.adminClose.addEventListener("click", () => elements.adminSection.close());
 elements.adminSection.addEventListener("click", (event: MouseEvent) => {

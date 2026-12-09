@@ -246,7 +246,7 @@
         <div>
           <p class="eyebrow eyebrow--dark">Mitarbeiterbereich</p>
           <h2 id="staff-heading">Reservierungen und Aufträge</h2>
-          <p class="section-intro">Vorgänge finden und Details ansehen. Statusänderungen sind hier nicht möglich.</p>
+          <p class="section-intro">Vorgänge finden, Details ansehen und offene Reservierungen bestätigen.</p>
         </div>
         <button id="staff-close" class="dialog-close" type="button" aria-label="Mitarbeiterbereich schließen">×</button>
       </div>
@@ -315,6 +315,9 @@
         <button id="staff-detail-back" class="button button--quiet" type="button">← Zurück zur Übersicht</button>
         <h3 id="staff-detail-heading"></h3>
         <dl id="staff-detail-facts" class="staff-detail-facts"></dl>
+        <button id="staff-reservation-confirm" class="button button--primary" type="button" hidden>
+          Reservierung bestätigen und Auftrag anlegen
+        </button>
       </section>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

@@ -39,11 +39,11 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **Voraussetzung:** #9 (Client-Server-Grundgerüst) und #6 (Maschinenstammdaten sind verfügbar)
 
 **Akzeptanzkriterien**
-- [ ] Kunde kann Kategorie, Zeitraum und Standort angeben; unvollständige oder ungültige Zeiträume werden verständlich zurückgewiesen
-- [ ] Ergebnisliste enthält nur Maschinen, die im vollständigen Zeitraum frei sind; bei keinem Treffer wird ein leerer Zustand angezeigt
-- [ ] Für eine ausgewählte Maschine kann der Kunde eine Reservierung absenden und erhält eine Bestätigung mit Maschine und Zeitraum
-- [ ] Zwei gleichzeitig eingereichte, überlappende Reservierungen derselben Maschine können nicht beide bestätigt werden
-- [ ] Die Reservierung ist mit Tastatur bedienbar und Eingabefelder besitzen sichtbare Beschriftungen
+- [x] Kunde kann Kategorie, Zeitraum und Standort angeben; unvollständige oder ungültige Zeiträume werden verständlich zurückgewiesen
+- [x] Ergebnisliste enthält nur Maschinen, die im vollständigen Zeitraum frei sind; bei keinem Treffer wird ein leerer Zustand angezeigt
+- [x] Für eine ausgewählte Maschine kann der Kunde eine Reservierung absenden und erhält eine Bestätigung mit Maschine und Zeitraum
+- [x] Zwei gleichzeitig eingereichte, überlappende Reservierungen derselben Maschine können nicht beide bestätigt werden
+- [x] Die Reservierung ist mit Tastatur bedienbar und Eingabefelder besitzen sichtbare Beschriftungen
 
 **Lernfeld:** LF10a – Benutzerschnittstellen gestalten und entwickeln (Fachrichtung Anwendungsentwicklung)
 **Bündelungsfach:** Entwicklung vernetzter Prozesse
@@ -178,11 +178,11 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **Voraussetzung:** #9 (Server-Grundgerüst mit Datenbankanbindung)
 
 **Akzeptanzkriterien**
-- [ ] Ein Nutzer kann sich mit gültigen Zugangsdaten anmelden; ungültige Zugangsdaten führen zu einer neutralen Fehlermeldung
-- [ ] Passwörter werden ausschließlich mit einem geeigneten Passwort-Hashverfahren gespeichert, niemals im Klartext
-- [ ] Mindestens die Rollen „Kunde“ und „Mitarbeiter“ sind definiert; ein nicht angemeldeter Nutzer erhält keinen Zugriff auf geschützte Funktionen
-- [ ] Ein Kunde kann über die API nur eigene Beispieldaten abrufen; der Versuch, eine fremde Kunden-ID anzufordern, wird abgewiesen
-- [ ] Rollen- und Berechtigungsregeln sind dokumentiert und durch automatisierte Tests abgedeckt
+- [x] Ein Nutzer kann sich mit gültigen Zugangsdaten anmelden; ungültige Zugangsdaten führen zu einer neutralen Fehlermeldung
+- [x] Passwörter werden ausschließlich mit einem geeigneten Passwort-Hashverfahren gespeichert, niemals im Klartext
+- [x] Mindestens die Rollen „Kunde“ und „Mitarbeiter“ sind definiert; ein nicht angemeldeter Nutzer erhält keinen Zugriff auf geschützte Funktionen
+- [x] Ein Kunde kann über die API nur eigene Beispieldaten abrufen; der Versuch, eine fremde Kunden-ID anzufordern, wird abgewiesen
+- [x] Rollen- und Berechtigungsregeln sind dokumentiert und durch automatisierte Tests abgedeckt
 
 **Lernfeld:** LF11a – Funktionalität in Anwendungen realisieren (Fachrichtung Anwendungsentwicklung)
 **Bündelungsfach:** Softwaretechnologie und Datenmanagement
@@ -201,11 +201,11 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **Voraussetzung:** #5 (Reservierung kann angelegt werden)
 
 **Akzeptanzkriterien**
-- [ ] Für eine bestätigte Reservierung wird genau ein Auftrag mit eindeutiger Nummer sowie Kunde, Maschine und Zeitraum erzeugt
-- [ ] Bei fehlender oder bereits verarbeiteter Reservierung wird kein doppelter Auftrag angelegt und ein verständlicher Fehler zurückgegeben
-- [ ] Kunde und berechtigter Mitarbeiter können Nummer und aktuellen Status des Auftrags abrufen
-- [ ] Erzeugung und Statusänderung werden mit Zeitpunkt, Nutzer und Aktion protokolliert; das Protokoll ist über die Anwendung nicht änderbar
-- [ ] Rechnungsstellung und Korrekturverfahren sind nicht Teil dieser ersten Auftragsscheibe
+- [x] Für eine bestätigte Reservierung wird genau ein Auftrag mit eindeutiger Nummer sowie Kunde, Maschine und Zeitraum erzeugt
+- [x] Bei fehlender oder bereits verarbeiteter Reservierung wird kein doppelter Auftrag angelegt und ein verständlicher Fehler zurückgegeben
+- [x] Kunde und berechtigter Mitarbeiter können Nummer und aktuellen Status des Auftrags abrufen
+- [x] Erzeugung und Statusänderung werden mit Zeitpunkt, Nutzer und Aktion protokolliert; das Protokoll ist über die Anwendung nicht änderbar
+- [x] Rechnungsstellung und Korrekturverfahren sind nicht Teil dieser ersten Auftragsscheibe
 
 **Lernfeld:** LF12a – Kundenspezifische Anwendungsentwicklung durchführen (Fachrichtung Anwendungsentwicklung)
 **Bündelungsfach:** Gestaltung von IT-Dienstleistungen
@@ -222,12 +222,12 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **damit** die technische Grundlage vor der Bereitstellung begründet und im Team nachvollziehbar beschlossen ist.
 
 **Akzeptanzkriterien**
-- [ ] Mindestens PostgreSQL, MariaDB und MySQL werden mit vorab festgelegten Kriterien verglichen; Kriterien und Gewichte ergeben zusammen 100 %
-- [ ] Lizenz- und Anschaffungskosten fließen nicht in die Bewertung ein, da für Datenbanksoftware kein Budget vorgesehen ist
-- [ ] Für jedes Kriterium sind Skala, Punkte und gewichteter Beitrag nachvollziehbar dargestellt; die Summen sind rechnerisch korrekt
-- [ ] Die Analyse enthält eine Empfehlung, Einschränkungen und Faktoren, die das Ergebnis ändern könnten
+- [x] Mindestens PostgreSQL, MariaDB und MySQL werden mit vorab festgelegten Kriterien verglichen; Kriterien und Gewichte ergeben zusammen 100 %
+- [x] Lizenz- und Anschaffungskosten fließen nicht in die Bewertung ein, da für Datenbanksoftware kein Budget vorgesehen ist
+- [x] Für jedes Kriterium sind Skala, Punkte und gewichteter Beitrag nachvollziehbar dargestellt; die Summen sind rechnerisch korrekt
+- [x] Die Analyse enthält eine Empfehlung, Einschränkungen und Faktoren, die das Ergebnis ändern könnten
 - [ ] Das Team bestätigt die Auswahl und hält sie in der Analyse oder einem Architecture Decision Record fest
-- [ ] Die Anwendung greift später ausschließlich über eine Datenbank-API auf das ausgewählte System zu; ein Werkzeug darf Datenbank oder Schema nicht ungefragt erzeugen
+- [x] Die Anwendung greift später ausschließlich über eine Datenbank-API auf das ausgewählte System zu; ein Werkzeug darf Datenbank oder Schema nicht ungefragt erzeugen
 
 **Entscheidungsergebnis (01.10.2026):** PostgreSQL wurde als Projektdatenbank festgelegt. Die Bewertung und Begründung stehen in der [Nutzwertanalyse zum Datenbanksystem](nutzwertanalyse_datenbanksystem.md); die formelle Teamabstimmung ist im [Decision Board](decision_board.md) noch zu protokollieren.
 
@@ -506,11 +506,11 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **Voraussetzung:** #11 (Kundenanmeldung) sowie #5 (Reservierungen) und #12 (Aufträge)
 
 **Akzeptanzkriterien**
-- [ ] Nach der Anmeldung werden aktive, vergangene und stornierte Reservierungen mit Maschine, Zeitraum und Status angezeigt
-- [ ] Zu einer Reservierung wird der zugehörige Auftrag mit Nummer und aktuellem Status angezeigt, sofern vorhanden
-- [ ] Ein Kunde kann weder über die Oberfläche noch durch Änderung einer URL fremde Reservierungen oder Aufträge abrufen (#11)
-- [ ] Bei fehlenden Buchungen wird ein verständlicher leerer Zustand angezeigt
-- [ ] Rechnungsansicht und PDF-Download werden in einer eigenen Ausbaustory ergänzt
+- [x] Nach der Anmeldung werden aktive, vergangene und stornierte Reservierungen mit Maschine, Zeitraum und Status angezeigt
+- [x] Zu einer Reservierung wird der zugehörige Auftrag mit Nummer und aktuellem Status angezeigt, sofern vorhanden
+- [x] Ein Kunde kann weder über die Oberfläche noch durch Änderung einer URL fremde Reservierungen oder Aufträge abrufen (#11)
+- [x] Bei fehlenden Buchungen wird ein verständlicher leerer Zustand angezeigt
+- [x] Rechnungsansicht und PDF-Download werden in einer eigenen Ausbaustory ergänzt
 
 **Lernfeld:** LF10a – Benutzerschnittstellen gestalten und entwickeln (Fachrichtung Anwendungsentwicklung)
 **Bündelungsfach:** Entwicklung vernetzter Prozesse
@@ -529,11 +529,11 @@ nicht automatisch alle für denselben Sprint vorgesehen.
 **Voraussetzung:** #11 (Mitarbeiterrolle), #5 (Reservierungen) und #12 (Aufträge)
 
 **Akzeptanzkriterien**
-- [ ] Angemeldete Mitarbeiter sehen eine paginierte Liste von Reservierungen und Aufträgen mit Status, Kunde, Maschine und Zeitraum
-- [ ] Filter nach Status und Zeitraum liefern nur passende Datensätze; Kombinationen der Filter funktionieren gemeinsam
-- [ ] Ein Mitarbeiter kann einen Datensatz öffnen und dessen vollständige Übersicht ansehen
-- [ ] Ein Kunde oder nicht angemeldeter Nutzer kann diese Verwaltungsansicht nicht aufrufen
-- [ ] Manuelle Statusänderungen und Sonderkonditionen sind nicht Teil dieser Lesescheibe und werden separat spezifiziert
+- [x] Angemeldete Mitarbeiter sehen eine paginierte Liste von Reservierungen und Aufträgen mit Status, Kunde, Maschine und Zeitraum
+- [x] Filter nach Status und Zeitraum liefern nur passende Datensätze; Kombinationen der Filter funktionieren gemeinsam
+- [x] Ein Mitarbeiter kann einen Datensatz öffnen und dessen vollständige Übersicht ansehen
+- [x] Ein Kunde oder nicht angemeldeter Nutzer kann diese Verwaltungsansicht nicht aufrufen
+- [x] Manuelle Statusänderungen und Sonderkonditionen sind nicht Teil dieser Lesescheibe und werden separat spezifiziert
 
 **Lernfeld:** LF11a – Funktionalität in Anwendungen realisieren (Fachrichtung Anwendungsentwicklung)
 **Bündelungsfach:** Softwaretechnologie und Datenmanagement

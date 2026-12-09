@@ -2,15 +2,12 @@ package de.gruppe8.maschinenverleih.data;
 
 import de.gruppe8.maschinenverleih.api.Customer;
 import de.gruppe8.maschinenverleih.api.CustomerRequest;
-import java.sql.PreparedStatement;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class CustomerRepository {
@@ -60,23 +57,32 @@ public class CustomerRepository {
         );
     }
 
+    @Transactional
     public Customer create(CustomerRequest request) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement(
-                    """
-                    INSERT INTO customer
-                        (customer_number, first_name, last_name, company_name, email, phone,
-                         street, postal_code, city, country_code)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    Statement.RETURN_GENERATED_KEYS
-            );
-            bindRequest(statement, request);
-            return statement;
-        }, keyHolder);
-        Number key = keyHolder.getKey();
-        return findById(key.longValue());
+        Long customerId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO customer
+                    (customer_number, first_name, last_name, company_name, email, phone,
+                     street, postal_code, city, country_code)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING customer_id
+                """,
+                Long.class,
+                request.customerNumber().trim(),
+                request.firstName().trim(),
+                request.lastName().trim(),
+                clean(request.companyName()),
+                clean(request.email()),
+                clean(request.phone()),
+                request.street().trim(),
+                request.postalCode().trim(),
+                request.city().trim(),
+                request.countryCode().trim().toUpperCase()
+        );
+        if (customerId == null) {
+            throw new IllegalStateException("The customer insert did not return an ID.");
+        }
+        return findById(customerId);
     }
 
     public Customer update(long id, CustomerRequest request) {
@@ -122,19 +128,6 @@ public class CustomerRepository {
 
     public void deactivate(long id) {
         jdbcTemplate.update("UPDATE customer SET is_active = FALSE WHERE customer_id = ?", id);
-    }
-
-    private static void bindRequest(PreparedStatement statement, CustomerRequest request) throws java.sql.SQLException {
-        statement.setString(1, request.customerNumber().trim());
-        statement.setString(2, request.firstName().trim());
-        statement.setString(3, request.lastName().trim());
-        statement.setString(4, clean(request.companyName()));
-        statement.setString(5, clean(request.email()));
-        statement.setString(6, clean(request.phone()));
-        statement.setString(7, request.street().trim());
-        statement.setString(8, request.postalCode().trim());
-        statement.setString(9, request.city().trim());
-        statement.setString(10, request.countryCode().trim().toUpperCase());
     }
 
     private static String clean(String value) {

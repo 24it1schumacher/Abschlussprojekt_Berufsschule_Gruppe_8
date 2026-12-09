@@ -6,16 +6,12 @@ import de.gruppe8.maschinenverleih.api.MachineType;
 import de.gruppe8.maschinenverleih.api.MachineTypeRequest;
 import de.gruppe8.maschinenverleih.api.RentalLocation;
 import de.gruppe8.maschinenverleih.api.RentalLocationRequest;
-import java.sql.PreparedStatement;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -200,21 +196,26 @@ public class MachineRepository {
 
     @Transactional
     public Machine create(MachineRequest request) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(connection -> {
-            PreparedStatement statement = connection.prepareStatement(
-                    """
-                    INSERT INTO machine
-                        (machine_type_id, rental_location_id, serial_number, manufacture_year,
-                         operating_hours, condition_code, is_active)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    Statement.RETURN_GENERATED_KEYS
-            );
-            bindMachine(statement, request);
-            return statement;
-        }, keyHolder);
-        long machineId = keyHolder.getKey().longValue();
+        Long machineId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO machine
+                    (machine_type_id, rental_location_id, serial_number, manufacture_year,
+                     operating_hours, condition_code, is_active)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING machine_id
+                """,
+                Long.class,
+                request.machineTypeId(),
+                request.locationId(),
+                request.serialNumber().trim(),
+                request.manufactureYear(),
+                request.operatingHours(),
+                request.conditionCode(),
+                request.active()
+        );
+        if (machineId == null) {
+            throw new IllegalStateException("The machine insert did not return an ID.");
+        }
         saveMaintenancePlan(machineId, request);
         return findById(machineId);
     }
@@ -270,16 +271,6 @@ public class MachineRepository {
                 request.serviceIntervalHours(),
                 request.serviceIntervalMonths()
         );
-    }
-
-    private static void bindMachine(PreparedStatement statement, MachineRequest request) throws java.sql.SQLException {
-        statement.setLong(1, request.machineTypeId());
-        statement.setLong(2, request.locationId());
-        statement.setString(3, request.serialNumber().trim());
-        statement.setInt(4, request.manufactureYear());
-        statement.setBigDecimal(5, request.operatingHours());
-        statement.setString(6, request.conditionCode());
-        statement.setBoolean(7, request.active());
     }
 
     private static String clean(String value) {

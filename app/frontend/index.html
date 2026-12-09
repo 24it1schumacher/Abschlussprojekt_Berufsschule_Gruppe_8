@@ -20,7 +20,8 @@
         </a>
         <nav class="main-nav" aria-label="Hauptnavigation">
           <a href="#maschinen">Maschinen</a>
-          <a href="#mein-konto">Mein Konto</a>
+          <button id="account-nav" class="main-nav__button" type="button">Mein Konto</button>
+          <button id="staff-nav" class="main-nav__button" type="button" hidden>Mitarbeiterbereich</button>
           <button id="admin-nav" class="main-nav__button" type="button" hidden>Admincenter</button>
         </nav>
         <div class="header-actions">
@@ -103,7 +104,18 @@
             <ul id="machine-list" class="machine-grid" aria-live="polite"></ul>
           </section>
 
-          <aside id="mein-konto" class="account-rail" aria-label="Benutzerbereich">
+          <dialog id="account-center" class="app-dialog account-modal" aria-labelledby="account-dialog-heading">
+            <div class="dialog-heading">
+              <div>
+                <p class="eyebrow eyebrow--dark">Persönlicher Bereich</p>
+                <h2 id="account-dialog-heading">Mein Konto</h2>
+              </div>
+              <div class="account-dialog__actions">
+                <button id="account-logout-button" class="button button--quiet" type="button" hidden>Abmelden</button>
+                <button id="account-close" class="dialog-close" type="button" aria-label="Konto schließen">×</button>
+              </div>
+            </div>
+            <p id="account-dialog-status" class="form-status" role="status"></p>
             <section id="login-section" class="panel account-panel" aria-labelledby="login-heading">
               <p class="eyebrow eyebrow--dark">Kundenbereich</p>
               <h2 id="login-heading">Willkommen zurück</h2>
@@ -155,7 +167,16 @@
               </div>
               <p id="account-status" class="form-status" role="status"></p>
             </section>
-          </aside>
+            <section id="staff-account-section" class="panel account-panel" aria-labelledby="staff-account-heading" hidden>
+              <p class="eyebrow eyebrow--dark">Verleihteam</p>
+              <h2 id="staff-account-heading">Arbeitskonto</h2>
+              <p class="section-intro">Dein Konto hat Zugriff auf die internen Arbeitsbereiche.</p>
+              <div class="account-dialog__links">
+                <button id="staff-account-open" class="button button--primary" type="button">Mitarbeiterbereich öffnen</button>
+                <button id="admin-account-open" class="button button--quiet" type="button" hidden>Admincenter öffnen</button>
+              </div>
+            </section>
+          </dialog>
         </div>
       </main>
 
@@ -187,7 +208,7 @@
         <div><dt>Betriebsstunden</dt><dd id="machine-portal-hours"></dd></div>
       </dl>
       <p id="booking-access-status" class="booking-access-status" role="status"></p>
-      <a id="booking-login-link" class="button button--quiet" href="#mein-konto" hidden>Zum Kunden-Login</a>
+      <button id="booking-login-link" class="button button--quiet" type="button" hidden>Zum Kunden-Login</button>
       <form id="booking-form" class="booking-form">
         <fieldset id="booking-fields">
           <legend>Mietzeitraum auswählen</legend>
@@ -219,6 +240,82 @@
       <button id="admin-refresh" class="button button--quiet admin-refresh" type="button">Konten aktualisieren</button>
       <p id="admin-status" class="form-status" role="status"></p>
       <ul id="admin-account-list" class="admin-account-list" aria-live="polite"></ul>
+    </dialog>
+    <dialog id="staff-center" class="app-dialog staff-modal" aria-labelledby="staff-heading">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow eyebrow--dark">Mitarbeiterbereich</p>
+          <h2 id="staff-heading">Reservierungen und Aufträge</h2>
+          <p class="section-intro">Vorgänge finden und Details ansehen. Statusänderungen sind hier nicht möglich.</p>
+        </div>
+        <button id="staff-close" class="dialog-close" type="button" aria-label="Mitarbeiterbereich schließen">×</button>
+      </div>
+      <form id="staff-filter-form" class="staff-filter-form">
+        <label class="field" for="staff-status-filter">
+          <span>Status</span>
+          <select id="staff-status-filter">
+            <option value="">Alle Status</option>
+            <option value="RESERVATION:REQUESTED">Reservierung · Angefragt</option>
+            <option value="RESERVATION:CONFIRMED">Reservierung · Bestätigt</option>
+            <option value="RESERVATION:CANCELLED">Reservierung · Storniert</option>
+            <option value="RESERVATION:REJECTED">Reservierung · Abgelehnt</option>
+            <option value="RESERVATION:CLOSED">Reservierung · Abgeschlossen</option>
+            <option value="RENTAL:OPEN">Auftrag · Offen</option>
+            <option value="RENTAL:ACTIVE">Auftrag · Aktiv</option>
+            <option value="RENTAL:COMPLETED">Auftrag · Abgeschlossen</option>
+            <option value="RENTAL:CANCELLED">Auftrag · Storniert</option>
+          </select>
+        </label>
+        <label class="field" for="staff-customer-filter">
+          <span>Kunde</span>
+          <select id="staff-customer-filter">
+            <option value="">Alle Kunden</option>
+          </select>
+        </label>
+        <label class="field" for="staff-period-from">
+          <span>Zeitraum von</span>
+          <input id="staff-period-from" type="date" />
+        </label>
+        <label class="field" for="staff-period-until">
+          <span>Zeitraum bis</span>
+          <input id="staff-period-until" type="date" />
+        </label>
+        <div class="staff-filter-actions">
+          <button id="staff-filter-reset" class="button button--quiet" type="button">Filter zurücksetzen</button>
+          <button class="button button--primary" type="submit">Filter anwenden</button>
+          <button id="staff-refresh" class="button button--quiet" type="button">Aktualisieren</button>
+        </div>
+      </form>
+      <p id="staff-status" class="form-status" role="status" aria-live="polite"></p>
+      <section id="staff-list-view" aria-label="Vorgangsliste">
+        <p id="staff-count" class="staff-count"></p>
+        <div class="staff-table-scroll">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th scope="col">Art</th>
+                <th scope="col">Status</th>
+                <th scope="col">Kunde</th>
+                <th scope="col">Maschine</th>
+                <th scope="col">Zeitraum</th>
+                <th scope="col"><span class="sr-only">Aktion</span></th>
+              </tr>
+            </thead>
+            <tbody id="staff-record-list"></tbody>
+          </table>
+        </div>
+        <p id="staff-empty" class="empty-state" hidden>Für diese Filter wurden keine Vorgänge gefunden.</p>
+        <div class="staff-pagination" aria-label="Seitensteuerung">
+          <button id="staff-page-previous" class="button button--quiet" type="button">Zurück</button>
+          <span id="staff-page-label" aria-live="polite"></span>
+          <button id="staff-page-next" class="button button--quiet" type="button">Weiter</button>
+        </div>
+      </section>
+      <section id="staff-detail-view" class="staff-detail" aria-labelledby="staff-detail-heading" hidden>
+        <button id="staff-detail-back" class="button button--quiet" type="button">← Zurück zur Übersicht</button>
+        <h3 id="staff-detail-heading"></h3>
+        <dl id="staff-detail-facts" class="staff-detail-facts"></dl>
+      </section>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

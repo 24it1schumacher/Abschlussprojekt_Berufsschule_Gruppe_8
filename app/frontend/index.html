@@ -21,6 +21,7 @@
         <nav class="main-nav" aria-label="Hauptnavigation">
           <a href="#maschinen">Maschinen</a>
           <a href="#mein-konto">Mein Konto</a>
+          <a id="admin-nav" href="#admin-center" hidden>Admincenter</a>
         </nav>
         <div class="header-actions">
           <p id="api-status" class="service-status" data-state="checking" role="status">Verbindung wird geprüft …</p>
@@ -125,6 +126,18 @@
             </section>
           </aside>
         </div>
+        <section id="admin-center" class="panel admin-panel" aria-labelledby="admin-heading" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow eyebrow--dark">Administration</p>
+              <h2 id="admin-heading">Konten verwalten</h2>
+              <p class="section-intro">Konten bearbeiten, sperren oder ein temporäres Passwort vergeben.</p>
+            </div>
+            <button id="admin-refresh" class="button button--quiet" type="button">Aktualisieren</button>
+          </div>
+          <p id="admin-status" class="form-status" role="status"></p>
+          <ul id="admin-account-list" class="admin-account-list" aria-live="polite"></ul>
+        </section>
       </main>
 
       <footer class="site-footer">

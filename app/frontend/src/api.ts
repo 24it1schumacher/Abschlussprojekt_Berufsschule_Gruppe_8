@@ -8,6 +8,17 @@ export interface UserSession {
   customerId: number | null;
   email: string;
   passwordChangeRequired: boolean;
+  roles: string[];
+}
+
+export interface AdminAccount {
+  userId: number;
+  email: string;
+  customerId: number | null;
+  roles: string[];
+  active: boolean;
+  passwordChangeRequired: boolean;
+  createdAt: string;
 }
 
 export interface Customer {
@@ -255,6 +266,27 @@ export function createEmployeeAccount(
   return request("/api/accounts/employees", {
     method: "POST",
     body: JSON.stringify({ email, temporaryPassword }),
+  });
+}
+
+export function getAdminAccounts(): Promise<AdminAccount[]> {
+  return request("/api/admin/accounts");
+}
+
+export function updateAdminAccount(
+  userId: number,
+  input: { email: string; role: string; active: boolean },
+): Promise<AdminAccount> {
+  return request(`/api/admin/accounts/${userId}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function resetAdminAccountPassword(userId: number, temporaryPassword: string): Promise<void> {
+  return request(`/api/admin/accounts/${userId}/password-reset`, {
+    method: "POST",
+    body: JSON.stringify({ temporaryPassword }),
   });
 }
 

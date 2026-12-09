@@ -74,6 +74,7 @@ public class MachineController {
     }
 
     @GetMapping("/api/machines/{id}")
+    @PreAuthorize("hasAnyRole('EMPLOYEE', 'ADMIN')")
     public Machine getMachine(@PathVariable long id) {
         return machines.findById(id);
     }

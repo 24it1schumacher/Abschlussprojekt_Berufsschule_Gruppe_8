@@ -3,11 +3,15 @@ import {
   checkDatabase,
   checkHealth,
   getCurrentUser,
+  getAdminAccounts,
   getRentals,
   getReservations,
   login,
   logout,
+  resetAdminAccountPassword,
   searchMachines,
+  updateAdminAccount,
+  type AdminAccount,
   type Machine,
   type Rental,
   type Reservation,
@@ -34,11 +38,17 @@ const accountSection = document.querySelector<HTMLElement>("#account-section");
 const reservationList = document.querySelector<HTMLUListElement>("#reservation-list");
 const rentalList = document.querySelector<HTMLUListElement>("#rental-list");
 const accountStatus = document.querySelector<HTMLParagraphElement>("#account-status");
+const adminNav = document.querySelector<HTMLAnchorElement>("#admin-nav");
+const adminSection = document.querySelector<HTMLElement>("#admin-center");
+const adminRefresh = document.querySelector<HTMLButtonElement>("#admin-refresh");
+const adminStatus = document.querySelector<HTMLParagraphElement>("#admin-status");
+const adminAccountList = document.querySelector<HTMLUListElement>("#admin-account-list");
 
 if (
   !apiStatus || !catalogStatus || !machineList || !machineSearch || !loginSection || !loginForm || !loginEmail || !loginPassword
   || !loginStatus || !passwordSection || !passwordForm || !currentPassword || !newPassword || !passwordStatus
   || !logoutButton || !accountSection || !reservationList || !rentalList || !accountStatus
+  || !adminNav || !adminSection || !adminRefresh || !adminStatus || !adminAccountList
 ) {
   throw new Error("Die benötigten Elemente der Seite wurden nicht gefunden.");
 }
@@ -63,6 +73,11 @@ const elements = {
   reservationList,
   rentalList,
   accountStatus,
+  adminNav,
+  adminSection,
+  adminRefresh,
+  adminStatus,
+  adminAccountList,
 };
 
 const reservationLabels: Record<Reservation["status"], string> = {
@@ -253,6 +268,146 @@ function renderRentals(rentals: Rental[]): void {
   elements.rentalList.replaceChildren(...items);
 }
 
+function renderAdminAccounts(accounts: AdminAccount[], currentUserId: number): void {
+  if (accounts.length === 0) {
+    replaceWithEmptyMessage(elements.adminAccountList, "Es wurden noch keine Konten angelegt.");
+    return;
+  }
+
+  const items = accounts.map((account) => {
+    const item = document.createElement("li");
+    item.className = "admin-account-card";
+
+    const heading = document.createElement("div");
+    heading.className = "admin-account-card__heading";
+    heading.append(
+      createTextElement("strong", "", account.email),
+      createTextElement(
+        "span",
+        "status-badge",
+        account.active ? "Aktiv" : "Gesperrt",
+      ),
+    );
+
+    const customer = createTextElement(
+      "p",
+      "admin-account-card__meta",
+      `Konto #${account.userId} · ${account.customerId === null ? "Kein Kundenprofil" : `Kunde #${account.customerId}`}`
+        + (account.passwordChangeRequired ? " · Passwortwechsel erforderlich" : ""),
+    );
+
+    const editForm = document.createElement("form");
+    editForm.className = "admin-account-card__edit";
+    const emailLabel = createTextElement("label", "", "E-Mail-Adresse");
+    const emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.required = true;
+    emailInput.maxLength = 254;
+    emailInput.autocomplete = "off";
+    emailInput.value = account.email;
+    emailLabel.append(emailInput);
+
+    const roleLabel = createTextElement("label", "", "Rolle");
+    const roleSelect = document.createElement("select");
+    for (const [value, label] of [
+      ["CUSTOMER", "Kunde"],
+      ["EMPLOYEE", "Mitarbeiter"],
+      ["ADMIN", "Administrator"],
+    ]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      roleSelect.append(option);
+    }
+    roleSelect.value = account.roles.includes("ADMIN")
+      ? "ADMIN"
+      : account.roles.includes("EMPLOYEE")
+        ? "EMPLOYEE"
+        : "CUSTOMER";
+    if (account.userId === currentUserId) roleSelect.disabled = true;
+    roleLabel.append(roleSelect);
+
+    const activeLabel = document.createElement("label");
+    activeLabel.className = "admin-account-card__checkbox";
+    const activeInput = document.createElement("input");
+    activeInput.type = "checkbox";
+    activeInput.checked = account.active;
+    activeInput.disabled = account.userId === currentUserId;
+    activeLabel.append(activeInput, createTextElement("span", "", "Konto aktiv"));
+
+    const saveButton = document.createElement("button");
+    saveButton.className = "button button--primary";
+    saveButton.type = "submit";
+    saveButton.textContent = "Änderungen speichern";
+    editForm.append(emailLabel, roleLabel, activeLabel, saveButton);
+
+    const resetForm = document.createElement("form");
+    resetForm.className = "admin-account-card__reset";
+    const passwordLabel = createTextElement("label", "", "Neues temporäres Passwort");
+    const passwordInput = document.createElement("input");
+    passwordInput.type = "password";
+    passwordInput.minLength = 12;
+    passwordInput.maxLength = 200;
+    passwordInput.autocomplete = "new-password";
+    passwordInput.required = true;
+    passwordLabel.append(passwordInput);
+    const resetButton = document.createElement("button");
+    resetButton.className = "button button--quiet";
+    resetButton.type = "submit";
+    resetButton.textContent = "Passwort zurücksetzen";
+    resetForm.append(passwordLabel, resetButton);
+
+    editForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      elements.adminStatus.textContent = "";
+      try {
+        await updateAdminAccount(account.userId, {
+          email: emailInput.value.trim(),
+          role: roleSelect.value,
+          active: activeInput.checked,
+        });
+        if (account.userId === currentUserId) {
+          showLoggedOut("Kontoeinstellungen gespeichert. Bitte melde dich erneut an.");
+        } else {
+          elements.adminStatus.textContent = "Kontoeinstellungen wurden gespeichert. Die bestehende Sitzung des Kontos ist ungültig.";
+          await refreshAdminAccounts(currentUserId);
+        }
+      } catch (error) {
+        elements.adminStatus.textContent = error instanceof Error ? error.message : "Konto konnte nicht aktualisiert werden.";
+      }
+    });
+
+    resetForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      elements.adminStatus.textContent = "";
+      try {
+        await resetAdminAccountPassword(account.userId, passwordInput.value);
+        passwordInput.value = "";
+        elements.adminStatus.textContent = account.userId === currentUserId
+          ? "Passwort zurückgesetzt. Melde dich mit dem temporären Passwort erneut an."
+          : "Passwort zurückgesetzt. Das Konto muss beim nächsten Login ein neues Passwort festlegen.";
+        if (account.userId === currentUserId) showLoggedOut(elements.adminStatus.textContent);
+        else await refreshAdminAccounts(currentUserId);
+      } catch (error) {
+        elements.adminStatus.textContent = error instanceof Error ? error.message : "Passwort konnte nicht zurückgesetzt werden.";
+      }
+    });
+
+    item.append(heading, customer, editForm, resetForm);
+    return item;
+  });
+  elements.adminAccountList.replaceChildren(...items);
+}
+
+async function refreshAdminAccounts(currentUserId: number): Promise<void> {
+  try {
+    renderAdminAccounts(await getAdminAccounts(), currentUserId);
+  } catch (error) {
+    elements.adminStatus.textContent =
+      error instanceof Error ? error.message : "Konten konnten nicht geladen werden.";
+  }
+}
+
 function filterMachines(): void {
   const query = elements.machineSearch.value.trim().toLocaleLowerCase("de-DE");
   const filtered = catalogMachines.filter((machine) => {
@@ -298,6 +453,9 @@ async function refreshAccount(): Promise<void> {
 async function showSession(session: UserSession): Promise<void> {
   elements.loginSection.hidden = true;
   elements.logoutButton.hidden = false;
+  const isAdmin = session.roles.includes("ADMIN");
+  elements.adminNav.hidden = !isAdmin;
+  elements.adminSection.hidden = true;
   elements.apiStatus.textContent = `Angemeldet: ${session.email}`;
   elements.apiStatus.dataset.state = "connected";
 
@@ -310,12 +468,18 @@ async function showSession(session: UserSession): Promise<void> {
   elements.passwordSection.hidden = true;
   elements.accountSection.hidden = false;
   await refreshAccount();
+  if (isAdmin) {
+    elements.adminSection.hidden = false;
+    await refreshAdminAccounts(session.userId);
+  }
 }
 
 function showLoggedOut(message = ""): void {
   elements.loginSection.hidden = false;
   elements.passwordSection.hidden = true;
   elements.accountSection.hidden = true;
+  elements.adminSection.hidden = true;
+  elements.adminNav.hidden = true;
   elements.logoutButton.hidden = true;
   elements.apiStatus.textContent = message || "Backend und Datenbank verbunden";
   elements.apiStatus.dataset.state = "connected";
@@ -356,6 +520,15 @@ elements.loginForm.addEventListener("submit", async (event: SubmitEvent) => {
 });
 
 elements.machineSearch.addEventListener("input", filterMachines);
+elements.adminRefresh.addEventListener("click", async () => {
+  try {
+    const session = await getCurrentUser();
+    if (session.roles.includes("ADMIN")) await refreshAdminAccounts(session.userId);
+  } catch (error) {
+    elements.adminStatus.textContent =
+      error instanceof Error ? error.message : "Sitzung ist abgelaufen. Bitte melde dich erneut an.";
+  }
+});
 
 elements.passwordForm.addEventListener("submit", async (event: SubmitEvent) => {
   event.preventDefault();

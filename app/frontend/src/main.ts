@@ -2,8 +2,11 @@ import {
   changePassword,
   checkDatabase,
   checkHealth,
+  createReservation,
   getCurrentUser,
   getAdminAccounts,
+  getMachineTypes,
+  getRentalLocations,
   getRentals,
   getReservations,
   login,
@@ -13,6 +16,9 @@ import {
   updateAdminAccount,
   type AdminAccount,
   type Machine,
+  type MachineSearchFilters,
+  type MachineType,
+  type RentalLocation,
   type Rental,
   type Reservation,
   type UserSession,
@@ -23,6 +29,30 @@ const apiStatus = document.querySelector<HTMLParagraphElement>("#api-status");
 const catalogStatus = document.querySelector<HTMLParagraphElement>("#catalog-status");
 const machineList = document.querySelector<HTMLUListElement>("#machine-list");
 const machineSearch = document.querySelector<HTMLInputElement>("#machine-search");
+const machineFilterForm = document.querySelector<HTMLFormElement>("#machine-filter-form");
+const machineTypeFilter = document.querySelector<HTMLSelectElement>("#machine-type-filter");
+const locationFilter = document.querySelector<HTMLSelectElement>("#location-filter");
+const availabilityFrom = document.querySelector<HTMLInputElement>("#availability-from");
+const availabilityUntil = document.querySelector<HTMLInputElement>("#availability-until");
+const machineFilterReset = document.querySelector<HTMLButtonElement>("#machine-filter-reset");
+const machinePortal = document.querySelector<HTMLDialogElement>("#machine-portal");
+const machinePortalClose = document.querySelector<HTMLButtonElement>("#machine-portal-close");
+const machinePortalType = document.querySelector<HTMLParagraphElement>("#machine-portal-type");
+const machinePortalName = document.querySelector<HTMLHeadingElement>("#machine-portal-name");
+const machinePortalDescription = document.querySelector<HTMLParagraphElement>("#machine-portal-description");
+const machinePortalPrice = document.querySelector<HTMLParagraphElement>("#machine-portal-price");
+const machinePortalSerial = document.querySelector<HTMLElement>("#machine-portal-serial");
+const machinePortalLocation = document.querySelector<HTMLElement>("#machine-portal-location");
+const machinePortalYear = document.querySelector<HTMLElement>("#machine-portal-year");
+const machinePortalHours = document.querySelector<HTMLElement>("#machine-portal-hours");
+const bookingAccessStatus = document.querySelector<HTMLParagraphElement>("#booking-access-status");
+const bookingLoginLink = document.querySelector<HTMLAnchorElement>("#booking-login-link");
+const bookingForm = document.querySelector<HTMLFormElement>("#booking-form");
+const bookingFields = document.querySelector<HTMLFieldSetElement>("#booking-fields");
+const bookingFrom = document.querySelector<HTMLInputElement>("#booking-from");
+const bookingUntil = document.querySelector<HTMLInputElement>("#booking-until");
+const bookingSubmit = document.querySelector<HTMLButtonElement>("#booking-submit");
+const bookingStatus = document.querySelector<HTMLParagraphElement>("#booking-status");
 const loginSection = document.querySelector<HTMLElement>("#login-section");
 const loginForm = document.querySelector<HTMLFormElement>("#login-form");
 const loginEmail = document.querySelector<HTMLInputElement>("#login-email");
@@ -38,17 +68,23 @@ const accountSection = document.querySelector<HTMLElement>("#account-section");
 const reservationList = document.querySelector<HTMLUListElement>("#reservation-list");
 const rentalList = document.querySelector<HTMLUListElement>("#rental-list");
 const accountStatus = document.querySelector<HTMLParagraphElement>("#account-status");
-const adminNav = document.querySelector<HTMLAnchorElement>("#admin-nav");
-const adminSection = document.querySelector<HTMLElement>("#admin-center");
+const adminNav = document.querySelector<HTMLButtonElement>("#admin-nav");
+const adminSection = document.querySelector<HTMLDialogElement>("#admin-center");
+const adminClose = document.querySelector<HTMLButtonElement>("#admin-close");
 const adminRefresh = document.querySelector<HTMLButtonElement>("#admin-refresh");
 const adminStatus = document.querySelector<HTMLParagraphElement>("#admin-status");
 const adminAccountList = document.querySelector<HTMLUListElement>("#admin-account-list");
 
 if (
-  !apiStatus || !catalogStatus || !machineList || !machineSearch || !loginSection || !loginForm || !loginEmail || !loginPassword
+  !apiStatus || !catalogStatus || !machineList || !machineSearch || !machineFilterForm || !machineTypeFilter || !locationFilter
+  || !availabilityFrom || !availabilityUntil || !machineFilterReset || !machinePortal || !machinePortalClose
+  || !machinePortalType || !machinePortalName || !machinePortalDescription || !machinePortalPrice
+  || !machinePortalSerial || !machinePortalLocation || !machinePortalYear || !machinePortalHours
+  || !bookingAccessStatus || !bookingLoginLink || !bookingForm || !bookingFields || !bookingFrom || !bookingUntil
+  || !bookingSubmit || !bookingStatus || !loginSection || !loginForm || !loginEmail || !loginPassword
   || !loginStatus || !passwordSection || !passwordForm || !currentPassword || !newPassword || !passwordStatus
   || !logoutButton || !accountSection || !reservationList || !rentalList || !accountStatus
-  || !adminNav || !adminSection || !adminRefresh || !adminStatus || !adminAccountList
+  || !adminNav || !adminSection || !adminClose || !adminRefresh || !adminStatus || !adminAccountList
 ) {
   throw new Error("Die benötigten Elemente der Seite wurden nicht gefunden.");
 }
@@ -58,6 +94,30 @@ const elements = {
   catalogStatus,
   machineList,
   machineSearch,
+  machineFilterForm,
+  machineTypeFilter,
+  locationFilter,
+  availabilityFrom,
+  availabilityUntil,
+  machineFilterReset,
+  machinePortal,
+  machinePortalClose,
+  machinePortalType,
+  machinePortalName,
+  machinePortalDescription,
+  machinePortalPrice,
+  machinePortalSerial,
+  machinePortalLocation,
+  machinePortalYear,
+  machinePortalHours,
+  bookingAccessStatus,
+  bookingLoginLink,
+  bookingForm,
+  bookingFields,
+  bookingFrom,
+  bookingUntil,
+  bookingSubmit,
+  bookingStatus,
   loginSection,
   loginForm,
   loginEmail,
@@ -75,6 +135,7 @@ const elements = {
   accountStatus,
   adminNav,
   adminSection,
+  adminClose,
   adminRefresh,
   adminStatus,
   adminAccountList,
@@ -96,6 +157,9 @@ const rentalLabels: Record<Rental["status"], string> = {
 };
 
 let catalogMachines: Machine[] = [];
+let appliedMachineFilters: MachineSearchFilters = {};
+let currentSession: UserSession | null = null;
+let selectedMachine: Machine | null = null;
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleString("de-DE");
@@ -103,6 +167,22 @@ function formatDate(value: string): string {
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(value);
+}
+
+function toLocalDateTimeInput(value: Date): string {
+  const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function earliestStartDateTime(): Date {
+  const earliest = new Date();
+  earliest.setSeconds(0, 0);
+  earliest.setMinutes(earliest.getMinutes() + 1);
+  return earliest;
+}
+
+function toApiDateTime(value: string): string {
+  return new Date(value).toISOString();
 }
 
 function createTextElement<K extends keyof HTMLElementTagNameMap>(
@@ -128,7 +208,7 @@ function renderMachines(machines: Machine[]): void {
     replaceWithEmptyMessage(
       elements.machineList,
       catalogMachines.length === 0
-        ? "Zurzeit sind keine mietbaren Maschinen eingetragen."
+        ? "Für diese Filter sind zurzeit keine mietbaren Maschinen verfügbar."
         : "Keine Treffer. Passe deinen Suchbegriff an.",
     );
     return;
@@ -207,9 +287,62 @@ function renderMachines(machines: Machine[]): void {
     body.append(eyebrow, title, description, facts, footer);
     item.append(art, body);
     if (isDemoMachine) item.append(demoBadge);
+    const openButton = document.createElement("button");
+    openButton.className = "machine-card__trigger";
+    openButton.type = "button";
+    openButton.setAttribute("aria-haspopup", "dialog");
+    openButton.setAttribute(
+      "aria-label",
+      `${machine.machineTypeName.replace(/^DEMO\s+/i, "")} ansehen und buchen`,
+    );
+    openButton.append(createTextElement("span", "sr-only", "Details ansehen und buchen"));
+    openButton.addEventListener("click", () => openMachinePortal(machine));
+    item.append(openButton);
     return item;
   });
   elements.machineList.replaceChildren(...items);
+}
+
+function openMachinePortal(machine: Machine): void {
+  selectedMachine = machine;
+  elements.machinePortalType.textContent = `Maschine · ${machine.serialNumber}`;
+  elements.machinePortalName.textContent = machine.machineTypeName.replace(/^DEMO\s+/i, "");
+  elements.machinePortalDescription.textContent =
+    machine.description || "Ein zuverlässiger Helfer für dein nächstes Vorhaben.";
+  elements.machinePortalPrice.textContent = new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: machine.currencyCode,
+  }).format(machine.dailyRentalRate) + " / Tag";
+  elements.machinePortalSerial.textContent = machine.serialNumber;
+  elements.machinePortalLocation.textContent = `${machine.locationName}, ${machine.locationCity}`;
+  elements.machinePortalYear.textContent = String(machine.manufactureYear);
+  elements.machinePortalHours.textContent = `${formatNumber(machine.operatingHours)} h`;
+  elements.bookingStatus.textContent = "";
+  elements.bookingFrom.min = toLocalDateTimeInput(earliestStartDateTime());
+  elements.bookingFrom.value = elements.availabilityFrom.value;
+  elements.bookingUntil.value = elements.availabilityUntil.value;
+  elements.bookingUntil.min = elements.bookingFrom.value || elements.bookingFrom.min;
+
+  const hasCustomerRole = currentSession?.roles.includes("CUSTOMER") ?? false;
+  const isCustomer = hasCustomerRole
+    && currentSession?.customerId !== null
+    && !currentSession?.passwordChangeRequired;
+  elements.bookingFields.disabled = !isCustomer;
+  elements.bookingLoginLink.hidden = currentSession !== null;
+  if (!currentSession) {
+    elements.bookingAccessStatus.textContent = "Melde dich mit einem Kundenkonto an, um eine Reservierung anzufragen.";
+  } else if (isCustomer) {
+    elements.bookingAccessStatus.textContent = "Wähle den gewünschten Zeitraum für deine Reservierungsanfrage.";
+  } else if (hasCustomerRole) {
+    elements.bookingAccessStatus.textContent = currentSession?.passwordChangeRequired
+      ? "Ändere zuerst dein temporäres Passwort, bevor du eine Reservierung anfragst."
+      : "Dein Kundenkonto ist keinem Kundendatensatz zugeordnet. Bitte wende dich an das Verleihteam.";
+  } else {
+    elements.bookingAccessStatus.textContent =
+      "Das Buchungsportal ist für Kundenkonten vorgesehen. Mitarbeitende können Anfragen über die Verwaltungs-API anlegen.";
+  }
+
+  if (!elements.machinePortal.open) elements.machinePortal.showModal();
 }
 
 function renderReservations(reservations: Reservation[]): void {
@@ -426,15 +559,91 @@ function filterMachines(): void {
     : `${catalogMachines.length} mietbare Maschinen gefunden.`;
 }
 
-async function refreshCatalog(): Promise<void> {
+function populateSelect(
+  select: HTMLSelectElement,
+  defaultLabel: string,
+  options: Array<{ value: string; label: string }>,
+): void {
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = defaultLabel;
+  select.replaceChildren(defaultOption);
+  for (const { value, label } of options) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+  }
+}
+
+async function loadMachineFilterOptions(): Promise<void> {
   try {
-    catalogMachines = await searchMachines();
+    const [types, locations] = await Promise.all([getMachineTypes(), getRentalLocations()]);
+    populateSelect(
+      elements.machineTypeFilter,
+      "Alle Kategorien",
+      types.map((type: MachineType) => ({
+        value: String(type.id),
+        label: type.name.replace(/^DEMO\s+/i, ""),
+      })),
+    );
+    populateSelect(
+      elements.locationFilter,
+      "Alle Standorte",
+      locations.map((location: RentalLocation) => ({
+        value: String(location.id),
+        label: `${location.name} · ${location.city}`,
+      })),
+    );
+  } catch (error) {
+    elements.catalogStatus.textContent = error instanceof Error
+      ? `Filteroptionen konnten nicht geladen werden: ${error.message}`
+      : "Filteroptionen konnten nicht geladen werden.";
+  }
+}
+
+function readMachineFilters(): MachineSearchFilters {
+  const fromValue = elements.availabilityFrom.value;
+  const untilValue = elements.availabilityUntil.value;
+  if (Boolean(fromValue) !== Boolean(untilValue)) {
+    throw new Error("Bitte gib sowohl Mietbeginn als auch Mietende an.");
+  }
+
+  const filters: MachineSearchFilters = {};
+  const machineTypeId = Number(elements.machineTypeFilter.value);
+  const locationId = Number(elements.locationFilter.value);
+  if (elements.machineTypeFilter.value) filters.machineTypeId = machineTypeId;
+  if (elements.locationFilter.value) filters.locationId = locationId;
+
+  if (fromValue && untilValue) {
+    const from = new Date(fromValue);
+    const until = new Date(untilValue);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(until.getTime())) {
+      throw new Error("Bitte gib einen gültigen Mietzeitraum an.");
+    }
+    if (from < earliestStartDateTime()) {
+      throw new Error("Der Mietbeginn darf nicht in der Vergangenheit liegen.");
+    }
+    if (until <= from) {
+      throw new Error("Das Mietende muss nach dem Mietbeginn liegen.");
+    }
+    filters.availableFrom = from.toISOString();
+    filters.availableUntil = until.toISOString();
+  }
+  return filters;
+}
+
+async function refreshCatalog(filters: MachineSearchFilters = appliedMachineFilters): Promise<void> {
+  try {
+    catalogMachines = await searchMachines(filters);
+    appliedMachineFilters = filters;
     filterMachines();
-  } catch {
+  } catch (error) {
     catalogMachines = [];
     replaceWithEmptyMessage(elements.machineList, "Der Maschinenkatalog ist derzeit nicht verfügbar.");
-    elements.catalogStatus.textContent =
-      "Der Maschinenkatalog konnte nicht geladen werden. Prüfe, ob die Datenbank-Schritte 003 bis 010 ausgeführt wurden.";
+    elements.catalogStatus.textContent = error instanceof Error
+      ? `Der Maschinenkatalog konnte nicht geladen werden: ${error.message}`
+      : "Der Maschinenkatalog konnte nicht geladen werden.";
   }
 }
 
@@ -451,11 +660,11 @@ async function refreshAccount(): Promise<void> {
 }
 
 async function showSession(session: UserSession): Promise<void> {
+  currentSession = session;
   elements.loginSection.hidden = true;
   elements.logoutButton.hidden = false;
   const isAdmin = session.roles.includes("ADMIN");
-  elements.adminNav.hidden = !isAdmin;
-  elements.adminSection.hidden = true;
+  elements.adminNav.hidden = !isAdmin || session.passwordChangeRequired;
   elements.apiStatus.textContent = `Angemeldet: ${session.email}`;
   elements.apiStatus.dataset.state = "connected";
 
@@ -468,17 +677,16 @@ async function showSession(session: UserSession): Promise<void> {
   elements.passwordSection.hidden = true;
   elements.accountSection.hidden = false;
   await refreshAccount();
-  if (isAdmin) {
-    elements.adminSection.hidden = false;
-    await refreshAdminAccounts(session.userId);
-  }
 }
 
 function showLoggedOut(message = ""): void {
+  currentSession = null;
+  selectedMachine = null;
+  if (elements.machinePortal.open) elements.machinePortal.close();
+  if (elements.adminSection.open) elements.adminSection.close();
   elements.loginSection.hidden = false;
   elements.passwordSection.hidden = true;
   elements.accountSection.hidden = true;
-  elements.adminSection.hidden = true;
   elements.adminNav.hidden = true;
   elements.logoutButton.hidden = true;
   elements.apiStatus.textContent = message || "Backend und Datenbank verbunden";
@@ -499,7 +707,10 @@ async function initialize(): Promise<void> {
 
   elements.apiStatus.textContent = "Backend und PostgreSQL sind erreichbar.";
   elements.apiStatus.dataset.state = "connected";
+  elements.availabilityFrom.min = toLocalDateTimeInput(earliestStartDateTime());
+  elements.availabilityUntil.min = elements.availabilityFrom.min;
   await refreshCatalog();
+  await loadMachineFilterOptions();
 
   try {
     await showSession(await getCurrentUser());
@@ -520,6 +731,89 @@ elements.loginForm.addEventListener("submit", async (event: SubmitEvent) => {
 });
 
 elements.machineSearch.addEventListener("input", filterMachines);
+elements.machineFilterForm.addEventListener("submit", async (event: SubmitEvent) => {
+  event.preventDefault();
+  try {
+    await refreshCatalog(readMachineFilters());
+  } catch (error) {
+    elements.catalogStatus.textContent = error instanceof Error
+      ? error.message
+      : "Die Suchfilter konnten nicht angewendet werden.";
+  }
+});
+elements.machineFilterReset.addEventListener("click", async () => {
+  elements.machineSearch.value = "";
+  elements.machineTypeFilter.value = "";
+  elements.locationFilter.value = "";
+  elements.availabilityFrom.value = "";
+  elements.availabilityUntil.value = "";
+  await refreshCatalog({});
+});
+elements.availabilityFrom.addEventListener("change", () => {
+  elements.availabilityUntil.min = elements.availabilityFrom.value || elements.availabilityFrom.min;
+});
+elements.bookingFrom.addEventListener("change", () => {
+  elements.bookingUntil.min = elements.bookingFrom.value || elements.bookingFrom.min;
+});
+elements.machinePortalClose.addEventListener("click", () => elements.machinePortal.close());
+elements.machinePortal.addEventListener("click", (event: MouseEvent) => {
+  if (event.target === elements.machinePortal) elements.machinePortal.close();
+});
+elements.bookingLoginLink.addEventListener("click", () => elements.machinePortal.close());
+elements.bookingForm.addEventListener("submit", async (event: SubmitEvent) => {
+  event.preventDefault();
+  const session = currentSession;
+  const machine = selectedMachine;
+  if (!session?.roles.includes("CUSTOMER") || session.customerId === null || !machine) {
+    elements.bookingStatus.textContent = "Melde dich mit einem verknüpften Kundenkonto an, um fortzufahren.";
+    return;
+  }
+
+  const start = new Date(elements.bookingFrom.value);
+  const end = new Date(elements.bookingUntil.value);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    elements.bookingStatus.textContent = "Bitte gib einen gültigen Mietzeitraum an.";
+    return;
+  }
+  if (start < earliestStartDateTime()) {
+    elements.bookingStatus.textContent = "Der Mietbeginn darf nicht in der Vergangenheit liegen.";
+    return;
+  }
+  if (end <= start) {
+    elements.bookingStatus.textContent = "Das Mietende muss nach dem Mietbeginn liegen.";
+    return;
+  }
+
+  elements.bookingStatus.textContent = "";
+  elements.bookingSubmit.disabled = true;
+  try {
+    const reservation = await createReservation({
+      machineId: machine.id,
+      startAt: toApiDateTime(elements.bookingFrom.value),
+      endAt: toApiDateTime(elements.bookingUntil.value),
+    });
+    elements.bookingStatus.textContent =
+      `Reservierungsanfrage für ${reservation.machineTypeName} vom ${formatDate(reservation.startAt)} `
+      + `bis ${formatDate(reservation.endAt)} wurde übermittelt. Ein Mitarbeitender bestätigt die Anfrage.`;
+    await Promise.all([refreshAccount(), refreshCatalog(appliedMachineFilters)]);
+  } catch (error) {
+    elements.bookingStatus.textContent = error instanceof Error
+      ? error.message
+      : "Die Reservierung konnte nicht angefragt werden.";
+  } finally {
+    elements.bookingSubmit.disabled = false;
+  }
+});
+elements.adminNav.addEventListener("click", async () => {
+  if (!currentSession?.roles.includes("ADMIN")) return;
+  if (!elements.adminSection.open) elements.adminSection.showModal();
+  elements.adminStatus.textContent = "";
+  await refreshAdminAccounts(currentSession.userId);
+});
+elements.adminClose.addEventListener("click", () => elements.adminSection.close());
+elements.adminSection.addEventListener("click", (event: MouseEvent) => {
+  if (event.target === elements.adminSection) elements.adminSection.close();
+});
 elements.adminRefresh.addEventListener("click", async () => {
   try {
     const session = await getCurrentUser();

@@ -106,6 +106,13 @@ export interface Machine {
   createdAt: string;
 }
 
+export interface MachineSearchFilters {
+  machineTypeId?: number;
+  locationId?: number;
+  availableFrom?: string;
+  availableUntil?: string;
+}
+
 export interface MachineInput {
   machineTypeId: number;
   locationId: number;
@@ -306,12 +313,7 @@ export function createRentalLocation(input: RentalLocationInput): Promise<Rental
   return request("/api/locations", { method: "POST", body: JSON.stringify(input) });
 }
 
-export function searchMachines(filters: {
-  machineTypeId?: number;
-  locationId?: number;
-  availableFrom?: string;
-  availableUntil?: string;
-} = {}): Promise<Machine[]> {
+export function searchMachines(filters: MachineSearchFilters = {}): Promise<Machine[]> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined) query.set(key, String(value));

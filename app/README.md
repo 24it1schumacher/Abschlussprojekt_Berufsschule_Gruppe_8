@@ -170,11 +170,13 @@ Die REST-Schnittstelle ist in [`openapi.yaml`](openapi.yaml) beschrieben. Die Ty
 
 - `GET http://localhost:8080/api/health` prüft, ob das Backend antwortet.
 - `GET http://localhost:8080/api/health/database` führt `SELECT 1` gegen PostgreSQL aus.
-- Die Oberfläche zeigt den öffentlichen Maschinenkatalog. Nach der Anmeldung kann ein Benutzer seine Reservierungen und Aufträge sehen.
+- Der Maschinenkatalog lässt sich nach Kategorie, Standort und Mietzeitraum filtern. Ein Klick auf eine Maschine öffnet deren Buchungsportal; angemeldete Kunden mit verknüpftem Kundenkonto können dort eine Reservierungsanfrage senden.
+- Eine Reservierungsanfrage ist noch kein verbindlicher Auftrag: Ein Mitarbeiter bestätigt sie. Erst dann entsteht der Auftrag mit eindeutiger Nummer und Audit-Eintrag.
+- Nach der Anmeldung sieht ein Kunde im Bereich „Mein Konto“ nur die eigenen Reservierungen und Aufträge. Mitarbeiter- und Adminfunktionen werden durch die Rolle geschützt.
 - Der Login ist nötig, um persönliche Kontodaten zu schützen. Das erste Administratorkonto stammt aus den Umgebungsvariablen `BOOTSTRAP_ADMIN_EMAIL` und `BOOTSTRAP_ADMIN_PASSWORD`.
 - `app_message` und `/api/messages` sind nur ein optionales technisches Beispiel für direkte API-Tests; sie werden in der Benutzeroberfläche nicht verwendet.
-- Vollständige Formulare für Reservierungen und die Anlage neuer Konten in der Oberfläche sind noch nicht umgesetzt.
-- Das Admincenter ist ausschließlich für Kontenverwaltung gedacht; es ersetzt keine vollständige Verwaltungsoberfläche für Kunden, Maschinen, Abrechnung oder den Betrieb.
+- Das Admincenter öffnet sich als Dialog und ist nur für Administratoren sichtbar; es verwaltet Benutzerkonten, ersetzt aber keine vollständige Verwaltungsoberfläche für Kunden, Maschinen, Abrechnung oder den Betrieb.
+- Reservierungen ändern oder stornieren (User Story 18) sowie eine separate Mitarbeiterübersicht für Reservierungen und Aufträge (User Story 22) sind noch nicht umgesetzt.
 - Die vollständigen Schnittstellen sind in [`openapi.yaml`](openapi.yaml) dokumentiert.
 
 Der Browser spricht ausschließlich mit dem Java-Backend. Nur das Backend erhält PostgreSQL-Zugangsdaten und greift mit JDBC auf die Datenbank zu.

@@ -1,7 +1,7 @@
 # Nachweis Backup & Restore der Datenbank (Issue #26), 10.12.2026
 
-Lokal getestet mit Wegwerf-Containern (`bk-test-*`, eigenes Netz `bk-test-net`).
-Auf dem VPS ist noch **nichts** installiert.
+Zuerst lokal getestet mit Wegwerf-Containern (`bk-test-*`, eigenes Netz `bk-test-net`).
+Seit 10.12.2026 **auf dem VPS eingerichtet**: Der Timer ist aktiv, Sicherung und Restore-Test sind dort nachgewiesen (siehe [Server (VPS)](#server-vps)).
 
 ## Ergebnis auf einen Blick
 
@@ -14,12 +14,55 @@ Auf dem VPS ist noch **nichts** installiert.
 | Rotation (Test mit `KEEP=3`) | Nur die 3 neuesten Dumps bleiben übrig, ältere werden gelöscht |
 | systemd-Units (`systemd-analyze verify`) | keine Meldungen |
 
+## Server (VPS)
+
+Eingerichtet am 10.12.2026 nach dem Merge von PR #59. Der Server hat die Skripte automatisch ausgerollt (Commit `07894fb`). Die Units hat ein Administrator nach den Schritten aus PR #59 installiert.
+
+| Prüfung | Ergebnis auf dem VPS (gemessen) |
+|---|---|
+| Sicherung über systemd (`systemctl start maschinenverleih-backup.service`) | `Result=success`, `ExecMainStatus=0`, Dump **96 KB** (94 754 Byte) in ca. **1 s** |
+| Ablage | `/var/backups/maschinenverleih/postgres`, Rechte `-rw-------`, Besitzer `maschinenverleih-deploy`, außerhalb des DB-Volumes. 2 Sicherungen vorhanden, Aufbewahrung 7 |
+| Restore in getrennte Instanz (`postgres:17.11-trixie`, `--network none`) | Prüfdatensatz `Pruefdatensatz Issue 26` gelesen, **OK in 3 s**, Testinstanz entfernt |
+| Timer | `enabled`, `active`, nächster Lauf 11.12.2026 02:30 UTC (= 03:30 MEZ; der Server läuft auf UTC) |
+| Fehlerfall (falscher Container) | **auf dem Server noch nicht nachgewiesen**, nur lokal (siehe oben) |
+
+Rohausgabe vom Server:
+
+```text
+$ sudo systemctl start maschinenverleih-backup.service
+$ systemctl show maschinenverleih-backup.service -p Result -p ExecMainStatus -p ExecMainStartTimestamp
+Result=success
+ExecMainStartTimestamp=Thu 2026-12-10 07:35:53 UTC
+ExecMainStatus=0
+$ sudo journalctl -u maschinenverleih-backup.service -n 6 --no-pager
+Dec 10 07:35:53 ubuntu systemd[1]: Starting maschinenverleih-backup.service - Maschinenverleih: Datenbanksicherung (pg_dump)...
+Dec 10 07:35:53 ubuntu bash[275471]: 2026-12-10 07:35:53 backup: starte Dump von 'maschinenverleih' aus 'maschinenverleih-db-postgres-1' nach /var/backups/maschinenverleih/postgres/maschinenverleih_2026-12-10_073553.dump
+Dec 10 07:35:54 ubuntu bash[275471]: 2026-12-10 07:35:54 backup: OK: /var/backups/maschinenverleih/postgres/maschinenverleih_2026-12-10_073553.dump (96K, 1 s)
+Dec 10 07:35:54 ubuntu bash[275471]: 2026-12-10 07:35:54 backup: vorhanden: 2 Sicherung(en), Aufbewahrung: 7
+Dec 10 07:35:54 ubuntu systemd[1]: maschinenverleih-backup.service: Deactivated successfully.
+Dec 10 07:35:54 ubuntu systemd[1]: Finished maschinenverleih-backup.service - Maschinenverleih: Datenbanksicherung (pg_dump).
+$ sudo ls -l /var/backups/maschinenverleih/postgres
+-rw------- 1 maschinenverleih-deploy maschinenverleih-deploy 94754 Dec 10 07:34 maschinenverleih_2026-12-10_073400.dump
+-rw------- 1 maschinenverleih-deploy maschinenverleih-deploy 94754 Dec 10 07:35 maschinenverleih_2026-12-10_073553.dump
+$ sudo -u maschinenverleih-deploy CHECK_EXPECT='Pruefdatensatz Issue 26' bash /srv/maschinenverleih/infra/backup/restore_test.sh
+2026-12-10 07:35:54 restore-test: starte Testinstanz 'bk-test-restore' (postgres:17.11-trixie), Dump: /var/backups/maschinenverleih/postgres/maschinenverleih_2026-12-10_073553.dump
+2026-12-10 07:35:57 restore-test: Pruefabfrage: SELECT notiz FROM backup_pruefung ORDER BY id LIMIT 1
+2026-12-10 07:35:57 restore-test: Ergebnis:     Pruefdatensatz Issue 26
+2026-12-10 07:35:57 restore-test: OK: Restore erfolgreich in 3 s, Testinstanz wird entfernt
+$ systemctl is-enabled maschinenverleih-backup.timer; systemctl is-active maschinenverleih-backup.timer
+enabled
+active
+$ systemctl list-timers maschinenverleih-backup.timer --no-pager
+NEXT                        LEFT LAST PASSED UNIT                          ACTIVATES
+Fri 2026-12-11 02:30:00 UTC  18h -         - maschinenverleih-backup.timer maschinenverleih-backup.service
+```
+
 ## Konzept
 
 | Punkt | Festlegung |
 |---|---|
 | **Was wird gesichert** | Die Anwendungsdatenbank `maschinenverleih` (Schema + Daten) als `pg_dump` im Custom-Format (komprimiert, mit `pg_restore` einzeln wiederherstellbar) |
-| **Intervall** | Täglich um 02:30 (`maschinenverleih-backup.timer`, `Persistent=true`: verpasste Läufe werden nach dem Neustart nachgeholt) |
+| **Intervall** | Täglich um 02:30 Serverzeit, also UTC = 03:30 MEZ (`maschinenverleih-backup.timer`, `Persistent=true`: verpasste Läufe werden nach dem Neustart nachgeholt) |
 | **Aufbewahrung** | Die letzten 7 Sicherungen (`KEEP=7`), also 7 Tage. Ältere werden erst gelöscht, **nachdem** eine neue Sicherung erfolgreich war |
 | **Speicherort** | Host-Verzeichnis `/var/backups/maschinenverleih/postgres`, also **außerhalb** des Docker-Volumes `maschinenverleih-postgres-data`. Dateirechte 600, nur für den Dienstbenutzer lesbar |
 | **Fehlererkennung** | Exit-Code ≠ 0 und Meldung im Journal (`systemctl status`/`journalctl -u maschinenverleih-backup`). Laufzeitpunkte: `systemctl list-timers` |
@@ -39,7 +82,7 @@ INSERT INTO backup_pruefung (notiz) VALUES ('Pruefdatensatz Issue 26');
 ## Was noch fehlt (offen)
 
 - **Offsite-Kopie (3-2-1-Regel):** Die Dumps liegen bisher nur auf derselben Platte wie der VPS. Fällt der Server aus, sind sie mit weg. Nötig ist eine Kopie auf einem anderen System, z. B. per `rsync`/`restic` auf einen zweiten Speicher.
-- **Installation auf dem VPS:** Units nach `/etc/systemd/system` kopieren, `/var/backups/maschinenverleih` anlegen (Besitzer `maschinenverleih-deploy`) und `systemctl enable --now maschinenverleih-backup.timer` ausführen. Danach einen Restore-Test mit dem echten Image `postgres:17.11-trixie` machen.
+- **Fehlerfall auf dem Server nachweisen:** `sudo -u maschinenverleih-deploy DB_CONTAINER=gibtsnicht bash /srv/maschinenverleih/infra/backup/backup.sh; echo "Exit: $?"` muss Exit-Code 1 liefern, und die vorhandenen Dumps müssen unverändert bleiben.
 - **Aktive Benachrichtigung** bei einem Fehler (z. B. `OnFailure=` mit Mail). Bisher steht der Fehler nur im Journal.
 - **Rollen/Globals** (`pg_dumpall --globals-only`) werden nicht gesichert. Der Restore läuft mit `--no-owner --no-acl`, die Rolle `maschinenverleih_app` muss bei einem echten Restore neu angelegt werden.
 - **Anwendungsdateien:** `.env`-Dateien, die Caddy-Zertifikate (Volume `caddy-data`) und später Mailserver und Objektspeicher (letztes Akzeptanzkriterium) gehören noch nicht zum Ablauf.

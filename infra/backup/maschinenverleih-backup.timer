@@ -1,0 +1,12 @@
+[Unit]
+Description=Maschinenverleih: taegliche Datenbanksicherung um 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# War der Server um 02:30 aus, wird die Sicherung beim naechsten Start nachgeholt
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
+# Naechster Lauf / letzter Lauf:  systemctl list-timers maschinenverleih-backup.timer

@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -127,9 +128,27 @@ public class AuthController {
     ) {
     }
 
-    public record AuthResponse(long userId, Long customerId, String email, boolean passwordChangeRequired) {
+    public record AuthResponse(
+            long userId,
+            Long customerId,
+            String email,
+            boolean passwordChangeRequired,
+            List<String> roles
+    ) {
         static AuthResponse from(AppUserDetails user) {
-            return new AuthResponse(user.userId(), user.customerId(), user.getUsername(), user.passwordChangeRequired());
+            List<String> roles = user.getAuthorities().stream()
+                    .map(authority -> authority.getAuthority())
+                    .filter(authority -> authority.startsWith("ROLE_"))
+                    .map(authority -> authority.substring("ROLE_".length()))
+                    .sorted()
+                    .toList();
+            return new AuthResponse(
+                    user.userId(),
+                    user.customerId(),
+                    user.getUsername(),
+                    user.passwordChangeRequired(),
+                    roles
+            );
         }
     }
 }

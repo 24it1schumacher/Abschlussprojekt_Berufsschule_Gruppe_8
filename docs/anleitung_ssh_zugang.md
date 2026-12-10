@@ -54,8 +54,10 @@ ssh-keygen -t rsa -b 3072 -C "<vorname>@<vps-name>" -f ~/.ssh/id_rsa_maschinenve
 Ablauf im Detail:
 
 1. Befehl ausführen wie oben.
-2. Abfrage `Enter passphrase (empty for no passphrase):` — für dieses Projekt ohne
-   Passphrase einfach mit **Enter** bestätigen (zweimal, zur Wiederholung).
+2. Bei `Enter passphrase (empty for no passphrase):` eine starke Passphrase eingeben
+   und zur Bestätigung wiederholen. Die Passphrase schützt den privaten Schlüssel,
+   falls die Datei kopiert oder gestohlen wird. Sie darf nicht im Repository oder in
+   einer Konfigurationsdatei gespeichert werden.
 3. Prüfen, ob beide Dateien angelegt wurden:
    ```bash
    ls -l ~/.ssh/id_rsa_maschinenverleih*

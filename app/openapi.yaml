@@ -234,6 +234,72 @@ paths:
                 $ref: "#/components/schemas/CreatedEmployeeAccount"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/admin/accounts:
+    get:
+      summary: Listet Konten für Administratoren
+      responses:
+        "200":
+          description: Konten ohne Passworthashes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAccount"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/admin/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      summary: Bearbeitet, aktiviert oder sperrt ein Konto (nur Administratoren)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminAccountUpdate"
+      responses:
+        "200":
+          description: Konto aktualisiert; bestehende Sitzungen werden beim nächsten Zugriff ungültig
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/admin/accounts/{id}/password-reset:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      summary: Setzt das temporäre Passwort eines Kontos zurück (nur Administratoren)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [temporaryPassword]
+              properties:
+                temporaryPassword:
+                  type: string
+                  minLength: 12
+                  maxLength: 200
+      responses:
+        "204":
+          description: Passwort zurückgesetzt; Änderung beim nächsten Login erforderlich
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/machine-types:
     get:
       security: []
@@ -357,8 +423,7 @@ paths:
     parameters:
       - $ref: "#/components/parameters/Id"
     get:
-      security: []
-      summary: Liefert eine Maschine
+      summary: Liefert eine Maschine (Mitarbeiter/Admin)
       responses:
         "200":
           description: Maschine
@@ -368,6 +433,8 @@ paths:
                 $ref: "#/components/schemas/Machine"
         "404":
           $ref: "#/components/responses/NotFound"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     put:
       security:
         - SessionCookie: []
@@ -548,7 +615,7 @@ components:
           type: string
     UserSession:
       type: object
-      required: [userId, email, passwordChangeRequired]
+      required: [userId, email, passwordChangeRequired, roles]
       properties:
         userId:
           type: integer
@@ -561,6 +628,50 @@ components:
           type: string
           format: email
         passwordChangeRequired:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [CUSTOMER, EMPLOYEE, ADMIN]
+    AdminAccount:
+      type: object
+      required: [userId, email, roles, active, passwordChangeRequired, createdAt]
+      properties:
+        userId:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        customerId:
+          type: integer
+          format: int64
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [CUSTOMER, EMPLOYEE, ADMIN]
+        active:
+          type: boolean
+        passwordChangeRequired:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    AdminAccountUpdate:
+      type: object
+      required: [email, role, active]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          type: string
+          enum: [CUSTOMER, EMPLOYEE, ADMIN]
+        active:
           type: boolean
     CreateAccountRequest:
       type: object

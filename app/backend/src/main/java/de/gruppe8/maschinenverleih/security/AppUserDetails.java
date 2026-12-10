@@ -8,6 +8,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 public record AppUserDetails(
         long userId,
         Long customerId,
+        long securityVersion,
         String username,
         String password,
         boolean enabled,

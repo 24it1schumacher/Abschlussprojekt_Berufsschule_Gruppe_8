@@ -105,6 +105,7 @@ class ReservationServiceTest {
         return new AppUserDetails(
                 id,
                 customerId,
+                0,
                 "user@example.test",
                 "not-used",
                 true,

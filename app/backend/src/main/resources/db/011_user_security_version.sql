@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE app_user
+    ADD COLUMN IF NOT EXISTS security_version BIGINT NOT NULL DEFAULT 0;
+
+COMMIT;

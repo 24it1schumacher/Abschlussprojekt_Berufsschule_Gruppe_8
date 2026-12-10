@@ -8,6 +8,17 @@ export interface UserSession {
   customerId: number | null;
   email: string;
   passwordChangeRequired: boolean;
+  roles: string[];
+}
+
+export interface AdminAccount {
+  userId: number;
+  email: string;
+  customerId: number | null;
+  roles: string[];
+  active: boolean;
+  passwordChangeRequired: boolean;
+  createdAt: string;
 }
 
 export interface Customer {
@@ -93,6 +104,13 @@ export interface Machine {
   conditionCode: "GOOD" | "NEEDS_SERVICE" | "OUT_OF_SERVICE";
   active: boolean;
   createdAt: string;
+}
+
+export interface MachineSearchFilters {
+  machineTypeId?: number;
+  locationId?: number;
+  availableFrom?: string;
+  availableUntil?: string;
 }
 
 export interface MachineInput {
@@ -258,6 +276,27 @@ export function createEmployeeAccount(
   });
 }
 
+export function getAdminAccounts(): Promise<AdminAccount[]> {
+  return request("/api/admin/accounts");
+}
+
+export function updateAdminAccount(
+  userId: number,
+  input: { email: string; role: string; active: boolean },
+): Promise<AdminAccount> {
+  return request(`/api/admin/accounts/${userId}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function resetAdminAccountPassword(userId: number, temporaryPassword: string): Promise<void> {
+  return request(`/api/admin/accounts/${userId}/password-reset`, {
+    method: "POST",
+    body: JSON.stringify({ temporaryPassword }),
+  });
+}
+
 export function getMachineTypes(): Promise<MachineType[]> {
   return request("/api/machine-types");
 }
@@ -274,12 +313,7 @@ export function createRentalLocation(input: RentalLocationInput): Promise<Rental
   return request("/api/locations", { method: "POST", body: JSON.stringify(input) });
 }
 
-export function searchMachines(filters: {
-  machineTypeId?: number;
-  locationId?: number;
-  availableFrom?: string;
-  availableUntil?: string;
-} = {}): Promise<Machine[]> {
+export function searchMachines(filters: MachineSearchFilters = {}): Promise<Machine[]> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined) query.set(key, String(value));

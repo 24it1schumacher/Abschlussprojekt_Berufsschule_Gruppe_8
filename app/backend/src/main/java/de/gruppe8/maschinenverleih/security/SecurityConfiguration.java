@@ -17,6 +17,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -84,6 +85,7 @@ public class SecurityConfiguration {
             HttpSecurity http,
             DaoAuthenticationProvider authenticationProvider,
             SecurityContextRepository securityContextRepository,
+            AccountSessionValidationFilter accountSessionValidationFilter,
             @Value("${app.cookie-secure:false}") boolean secureCookies
     ) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -108,8 +110,7 @@ public class SecurityConfiguration {
                                 "/api/health/database",
                                 "/api/machine-types",
                                 "/api/locations",
-                                "/api/machines",
-                                "/api/machines/**").permitAll()
+                                "/api/machines").permitAll()
                         .anyRequest().access((authentication, context) -> {
                             var currentAuthentication = authentication.get();
                             if (!currentAuthentication.isAuthenticated()
@@ -143,6 +144,15 @@ public class SecurityConfiguration {
                 .httpBasic(basic -> basic.disable())
                 .logout(logout -> logout.disable());
 
+        http.addFilterBefore(accountSessionValidationFilter, AuthorizationFilter.class);
         return http.build();
+    }
+
+    @Bean
+    AccountSessionValidationFilter accountSessionValidationFilter(
+            DatabaseUserDetailsService userDetailsService,
+            SecurityContextRepository securityContextRepository
+    ) {
+        return new AccountSessionValidationFilter(userDetailsService, securityContextRepository);
     }
 }

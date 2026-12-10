@@ -20,7 +20,9 @@
         </a>
         <nav class="main-nav" aria-label="Hauptnavigation">
           <a href="#maschinen">Maschinen</a>
-          <a href="#mein-konto">Mein Konto</a>
+          <button id="account-nav" class="main-nav__button" type="button">Mein Konto</button>
+          <button id="staff-nav" class="main-nav__button" type="button" hidden>Mitarbeiterbereich</button>
+          <button id="admin-nav" class="main-nav__button" type="button" hidden>Admincenter</button>
         </nav>
         <div class="header-actions">
           <p id="api-status" class="service-status" data-state="checking" role="status">Verbindung wird geprüft …</p>
@@ -61,17 +63,59 @@
                 <h2 id="catalog-heading">Maschine finden</h2>
                 <p class="section-intro">Entdecke verfügbare Geräte und finde den passenden Helfer.</p>
               </div>
+            </div>
+            <form id="machine-filter-form" class="machine-filter-form">
               <label class="search-field" for="machine-search">
                 <span class="sr-only">Maschinen suchen</span>
                 <span class="search-icon" aria-hidden="true"></span>
                 <input id="machine-search" type="search" placeholder="Name, Inventarnummer oder Ort" autocomplete="off" />
               </label>
-            </div>
+              <div class="machine-filter-grid">
+                <label class="field" for="machine-type-filter">
+                  <span>Kategorie</span>
+                  <select id="machine-type-filter">
+                    <option value="">Alle Kategorien</option>
+                  </select>
+                </label>
+                <label class="field" for="location-filter">
+                  <span>Standort</span>
+                  <select id="location-filter">
+                    <option value="">Alle Standorte</option>
+                  </select>
+                </label>
+                <label class="field" for="availability-from">
+                  <span>Mietbeginn</span>
+                  <input id="availability-from" type="datetime-local" />
+                </label>
+                <label class="field" for="availability-until">
+                  <span>Mietende</span>
+                  <input id="availability-until" type="datetime-local" />
+                </label>
+              </div>
+              <div class="machine-filter-actions">
+                <p class="field-hint">Für eine Verfügbarkeitsprüfung bitte Beginn und Ende angeben.</p>
+                <div>
+                  <button id="machine-filter-reset" class="button button--quiet" type="button">Filter zurücksetzen</button>
+                  <button class="button button--primary" type="submit">Verfügbarkeit prüfen <span aria-hidden="true">→</span></button>
+                </div>
+              </div>
+            </form>
             <p id="catalog-status" class="catalog-status" role="status">Maschinen werden geladen …</p>
             <ul id="machine-list" class="machine-grid" aria-live="polite"></ul>
           </section>
 
-          <aside id="mein-konto" class="account-rail" aria-label="Benutzerbereich">
+          <dialog id="account-center" class="app-dialog account-modal" aria-labelledby="account-dialog-heading">
+            <div class="dialog-heading">
+              <div>
+                <p class="eyebrow eyebrow--dark">Persönlicher Bereich</p>
+                <h2 id="account-dialog-heading">Mein Konto</h2>
+              </div>
+              <div class="account-dialog__actions">
+                <button id="account-logout-button" class="button button--quiet" type="button" hidden>Abmelden</button>
+                <button id="account-close" class="dialog-close" type="button" aria-label="Konto schließen">×</button>
+              </div>
+            </div>
+            <p id="account-dialog-status" class="form-status" role="status"></p>
             <section id="login-section" class="panel account-panel" aria-labelledby="login-heading">
               <p class="eyebrow eyebrow--dark">Kundenbereich</p>
               <h2 id="login-heading">Willkommen zurück</h2>
@@ -123,7 +167,16 @@
               </div>
               <p id="account-status" class="form-status" role="status"></p>
             </section>
-          </aside>
+            <section id="staff-account-section" class="panel account-panel" aria-labelledby="staff-account-heading" hidden>
+              <p class="eyebrow eyebrow--dark">Verleihteam</p>
+              <h2 id="staff-account-heading">Arbeitskonto</h2>
+              <p class="section-intro">Dein Konto hat Zugriff auf die internen Arbeitsbereiche.</p>
+              <div class="account-dialog__links">
+                <button id="staff-account-open" class="button button--primary" type="button">Mitarbeiterbereich öffnen</button>
+                <button id="admin-account-open" class="button button--quiet" type="button" hidden>Admincenter öffnen</button>
+              </div>
+            </section>
+          </dialog>
         </div>
       </main>
 
@@ -132,6 +185,141 @@
         <a href="#top">Zurück nach oben ↑</a>
       </footer>
     </div>
+    <dialog id="machine-portal" class="app-dialog machine-portal" aria-labelledby="machine-portal-heading">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow eyebrow--dark">Maschinenportal</p>
+          <h2 id="machine-portal-heading">Maschine buchen</h2>
+        </div>
+        <button id="machine-portal-close" class="dialog-close" type="button" aria-label="Buchungsportal schließen">×</button>
+      </div>
+      <div class="machine-portal__summary">
+        <div>
+          <p id="machine-portal-type" class="machine-card__eyebrow"></p>
+          <h3 id="machine-portal-name"></h3>
+          <p id="machine-portal-description" class="section-intro"></p>
+        </div>
+        <p id="machine-portal-price" class="machine-portal__price"></p>
+      </div>
+      <dl class="machine-portal__facts">
+        <div><dt>Inventarnummer</dt><dd id="machine-portal-serial"></dd></div>
+        <div><dt>Standort</dt><dd id="machine-portal-location"></dd></div>
+        <div><dt>Baujahr</dt><dd id="machine-portal-year"></dd></div>
+        <div><dt>Betriebsstunden</dt><dd id="machine-portal-hours"></dd></div>
+      </dl>
+      <p id="booking-access-status" class="booking-access-status" role="status"></p>
+      <button id="booking-login-link" class="button button--quiet" type="button" hidden>Zum Kunden-Login</button>
+      <form id="booking-form" class="booking-form">
+        <fieldset id="booking-fields">
+          <legend>Mietzeitraum auswählen</legend>
+          <div class="booking-form__fields">
+            <label class="field" for="booking-from">
+              <span>Mietbeginn</span>
+              <input id="booking-from" type="datetime-local" required />
+            </label>
+            <label class="field" for="booking-until">
+              <span>Mietende</span>
+              <input id="booking-until" type="datetime-local" required />
+            </label>
+          </div>
+          <button id="booking-submit" class="button button--primary" type="submit">Reservierung anfragen <span aria-hidden="true">→</span></button>
+        </fieldset>
+      </form>
+      <p id="booking-status" class="form-status" role="status" aria-live="polite"></p>
+      <p class="booking-note">Deine Anfrage wird vom Verleih bestätigt. Erst danach wird ein verbindlicher Auftrag angelegt.</p>
+    </dialog>
+    <dialog id="admin-center" class="app-dialog admin-modal" aria-labelledby="admin-heading">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow eyebrow--dark">Administration</p>
+          <h2 id="admin-heading">Konten verwalten</h2>
+          <p class="section-intro">Konten bearbeiten, sperren oder ein temporäres Passwort vergeben.</p>
+        </div>
+        <button id="admin-close" class="dialog-close" type="button" aria-label="Admincenter schließen">×</button>
+      </div>
+      <button id="admin-refresh" class="button button--quiet admin-refresh" type="button">Konten aktualisieren</button>
+      <p id="admin-status" class="form-status" role="status"></p>
+      <ul id="admin-account-list" class="admin-account-list" aria-live="polite"></ul>
+    </dialog>
+    <dialog id="staff-center" class="app-dialog staff-modal" aria-labelledby="staff-heading">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow eyebrow--dark">Mitarbeiterbereich</p>
+          <h2 id="staff-heading">Reservierungen und Aufträge</h2>
+          <p class="section-intro">Vorgänge finden, Details ansehen und offene Reservierungen bestätigen.</p>
+        </div>
+        <button id="staff-close" class="dialog-close" type="button" aria-label="Mitarbeiterbereich schließen">×</button>
+      </div>
+      <form id="staff-filter-form" class="staff-filter-form">
+        <label class="field" for="staff-status-filter">
+          <span>Status</span>
+          <select id="staff-status-filter">
+            <option value="">Alle Status</option>
+            <option value="RESERVATION:REQUESTED">Reservierung · Angefragt</option>
+            <option value="RESERVATION:CONFIRMED">Reservierung · Bestätigt</option>
+            <option value="RESERVATION:CANCELLED">Reservierung · Storniert</option>
+            <option value="RESERVATION:REJECTED">Reservierung · Abgelehnt</option>
+            <option value="RESERVATION:CLOSED">Reservierung · Abgeschlossen</option>
+            <option value="RENTAL:OPEN">Auftrag · Offen</option>
+            <option value="RENTAL:ACTIVE">Auftrag · Aktiv</option>
+            <option value="RENTAL:COMPLETED">Auftrag · Abgeschlossen</option>
+            <option value="RENTAL:CANCELLED">Auftrag · Storniert</option>
+          </select>
+        </label>
+        <label class="field" for="staff-customer-filter">
+          <span>Kunde</span>
+          <select id="staff-customer-filter">
+            <option value="">Alle Kunden</option>
+          </select>
+        </label>
+        <label class="field" for="staff-period-from">
+          <span>Zeitraum von</span>
+          <input id="staff-period-from" type="date" />
+        </label>
+        <label class="field" for="staff-period-until">
+          <span>Zeitraum bis</span>
+          <input id="staff-period-until" type="date" />
+        </label>
+        <div class="staff-filter-actions">
+          <button id="staff-filter-reset" class="button button--quiet" type="button">Filter zurücksetzen</button>
+          <button class="button button--primary" type="submit">Filter anwenden</button>
+          <button id="staff-refresh" class="button button--quiet" type="button">Aktualisieren</button>
+        </div>
+      </form>
+      <p id="staff-status" class="form-status" role="status" aria-live="polite"></p>
+      <section id="staff-list-view" aria-label="Vorgangsliste">
+        <p id="staff-count" class="staff-count"></p>
+        <div class="staff-table-scroll">
+          <table class="staff-table">
+            <thead>
+              <tr>
+                <th scope="col">Art</th>
+                <th scope="col">Status</th>
+                <th scope="col">Kunde</th>
+                <th scope="col">Maschine</th>
+                <th scope="col">Zeitraum</th>
+                <th scope="col"><span class="sr-only">Aktion</span></th>
+              </tr>
+            </thead>
+            <tbody id="staff-record-list"></tbody>
+          </table>
+        </div>
+        <p id="staff-empty" class="empty-state" hidden>Für diese Filter wurden keine Vorgänge gefunden.</p>
+        <div class="staff-pagination" aria-label="Seitensteuerung">
+          <button id="staff-page-previous" class="button button--quiet" type="button">Zurück</button>
+          <span id="staff-page-label" aria-live="polite"></span>
+          <button id="staff-page-next" class="button button--quiet" type="button">Weiter</button>
+        </div>
+      </section>
+      <section id="staff-detail-view" class="staff-detail" aria-labelledby="staff-detail-heading" hidden>
+        <button id="staff-detail-back" class="button button--quiet" type="button">← Zurück zur Übersicht</button>
+        <h3 id="staff-detail-heading"></h3>
+        <dl id="staff-detail-facts" class="staff-detail-facts"></dl>
+        <button id="staff-reservation-confirm" class="button button--primary" type="button" hidden>
+          Reservierung bestätigen und Auftrag anlegen
+        </button>
+      </section>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

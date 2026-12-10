@@ -24,6 +24,8 @@ services:
       DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD fehlt - in infra/stack/.env setzen (siehe .env.example)}
       FRONTEND_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8080}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Server: "prod" -> Backend startet nur mit COOKIE_SECURE=true (ProductionSecurityConfiguration)
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       # Nur fuer den allerersten Start setzen, danach wieder leeren
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}

@@ -34,6 +34,7 @@ Vor dem Start des Backends PostgreSQL-Zugangsdaten als Umgebungsvariablen der Ru
 | `BOOTSTRAP_ADMIN_EMAIL` | Nur einmalig beim ersten Erstellen des Admin-Kontos |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Nur einmalig; mindestens 12 Zeichen |
 | `COOKIE_SECURE` | In lokaler HTTP-Entwicklung `false`; bei HTTPS in Produktion `true` |
+| `SPRING_PROFILES_ACTIVE` | Für den Produktionseinsatz `prod`; erzwingt `COOKIE_SECURE=true` |
 
 Für eine PowerShell-Sitzung können die Werte so gesetzt werden (Passwort durch euer lokales Passwort ersetzen):
 
@@ -135,21 +136,33 @@ Get-Content -Raw backend/src/main/resources/db/001_create_app_message.sql | dock
 
 Diese Tabelle ist nur für den technischen API-Test bestimmt, nicht das fachliche Datenbankschema. Das vollständige, aus ERD und User Stories abgeleitete Schema liegt in den nummerierten SQL-Schritten unter [`db`](backend/src/main/resources/db/) und wird in [PostgreSQL-Datenbankschema](../docs/datenbankmodell_postgresql.md) Schritt für Schritt erklärt. Die lokale Compose-Datei ist für Entwicklung gedacht. Die versionsfeste und abgesicherte VPS-Bereitstellung gehört zur FiSi-Story in [User Stories](../docs/user_stories.md).
 
+### Datenschutzfreie Demodaten laden
+
+Das Repository enthält absichtlich keinen Dump der persönlichen oder laufenden Team-Datenbank. Stattdessen gibt es ein SQL-Skript mit fiktiven Maschinen und Wartungsplänen. Nach dem Anlegen der Datenbank und dem erfolgreichen Ausführen der Schema-Schritte 003 bis 005 kannst du die fünf Demomaschinen laden. Vom Ordner `app` aus:
+
+```powershell
+Get-Content -Raw .\backend\src\main\resources\db\demo_seed.sql | docker compose exec -T postgres psql -U postgres -d maschinenverleih -v ON_ERROR_STOP=1
+```
+
+Passe `postgres` an, falls dein lokaler PostgreSQL-Administrator anders heißt. Das Skript wechselt ausdrücklich zur Rolle `maschinenverleih_app`, ist wiederholbar und verändert keine vorhandenen Datensätze. Es enthält keine Kundenkonten, Passworthashes oder Zugangsdaten. Die Schema-Schritte und dieses Skript können aus GitHub bezogen werden; ein physischer Datenbank-Dump wird aus Datenschutz- und Geheimnisschutzgründen nicht versioniert.
+
 ## Kern-API und erste Anmeldung
 
 Die API kann Kunden, Konten, Maschinentypen, Standorte und Maschinen verwalten. Kunden können nach verfügbaren Maschinen suchen und Reservierungsanfragen stellen. Ein Mitarbeiter kann eine Anfrage bestätigen; dabei werden Reservierung, eindeutige Auftragsnummer und unveränderbarer Audit-Eintrag gemeinsam gespeichert. Kunden sehen über ihre Anmeldung nur ihre eigenen Reservierungen und Aufträge. Eine bestätigte Reservierung erzeugt genau einen Auftrag.
 
-Vor dem ersten Start mit der neuen API müssen die nummerierten SQL-Schritte 003 bis 010 in Reihenfolge ausgeführt sein. Schritt 010 ergänzt das Feld für den Passwortwechsel; das Backend führt diese Dateien absichtlich **nicht** automatisch aus.
+Vor dem ersten Start mit der neuen API müssen die nummerierten SQL-Schritte 003 bis 011 in Reihenfolge ausgeführt sein. Schritt 010 ergänzt das Feld für den Passwortwechsel; Schritt 011 ergänzt die Versionsnummer zur Invalidierung bestehender Sitzungen. Das Backend führt diese Dateien absichtlich **nicht** automatisch aus.
 
-Falls 003 bis 009 bereits ausgeführt wurden, Schritt 010 einmalig aus dem Repository-Stammverzeichnis in PowerShell starten:
+Falls 003 bis 010 bereits ausgeführt wurden, Schritt 011 einmalig aus dem Repository-Stammverzeichnis in PowerShell starten:
 
 ```powershell
-Get-Content -Raw .\app\backend\src\main\resources\db\010_user_password_change.sql | docker exec -i testdocker-postgres-1 psql -U maschinenverleih_app -d maschinenverleih -v ON_ERROR_STOP=1
+Get-Content -Raw .\app\backend\src\main\resources\db\011_user_security_version.sql | docker exec -i testdocker-postgres-1 psql -U maschinenverleih_app -d maschinenverleih -v ON_ERROR_STOP=1
 ```
 
 Für das einmalige erste Administratorkonto die Variablen `BOOTSTRAP_ADMIN_EMAIL` und `BOOTSTRAP_ADMIN_PASSWORD` in der IntelliJ-Run-Konfiguration setzen. Das Passwort muss mindestens 12 Zeichen lang sein. Beim Backendstart wird das Konto nur angelegt, wenn diese E-Mail noch nicht existiert; ein vorhandenes Passwort wird nicht überschrieben. Nach erfolgreicher Anlage die Bootstrap-Variablen wieder aus der Run-Konfiguration entfernen. Beim ersten Login muss das initiale Passwort geändert werden.
 
-Ein Administrator legt Mitarbeiterkonten an. Mitarbeiter legen Kunden und zugehörige Kundenkonten an; für diese Konten wird ein temporäres Passwort vergeben, das beim ersten Login geändert werden muss. Passwörter werden mit PBKDF2 gehasht, Sitzungen verwenden ein HTTP-only-Cookie und schreibende API-Aufrufe werden mit CSRF-Token geschützt. Die Entwicklungs-API ist kein produktionsreifes Authentifizierungs- oder Compliance-System; vor einem öffentlichen Betrieb sind unter anderem HTTPS, Betriebs-/Sicherheitsprüfung und weitere Anforderungen umzusetzen.
+Ein Administrator legt Mitarbeiterkonten an. Mitarbeiter legen Kunden und zugehörige Kundenkonten an; für diese Konten wird ein temporäres Passwort vergeben, das beim ersten Login geändert werden muss. Administratoren sehen nach der Anmeldung zusätzlich das Admincenter. Dort können sie Konten auflisten, E-Mail und Rolle bearbeiten, Konten sperren/entsperren und ein temporäres Passwort setzen. Das letzte aktive Admin-Konto und das eigene Konto können nicht gesperrt oder herabgestuft werden. Änderungen werden im Audit-Protokoll vermerkt; Passwörter und Passworthashes erscheinen weder in Antworten noch im Protokoll. Bestehende Sitzungen werden bei geänderten Kontodaten beim nächsten API-Aufruf abgewiesen.
+
+Passwörter werden mit PBKDF2 gehasht, Sitzungen verwenden ein HTTP-only-Cookie und schreibende API-Aufrufe werden mit CSRF-Token geschützt. Für HTTPS-Produktion müssen `SPRING_PROFILES_ACTIVE=prod` und `COOKIE_SECURE=true` gesetzt werden. Das Backend verweigert den Start im Profil `prod`, wenn Secure-Cookies nicht eingeschaltet sind. Der HTTPS-Reverse-Proxy und die TLS-Zertifikate müssen trotzdem korrekt eingerichtet sein. Die Entwicklungs-API ist kein vollständiges produktionsreifes Authentifizierungs- oder Compliance-System; weitere offene Schutzmaßnahmen stehen in [Sicherheitsüberblick](../docs/sicherheitsueberblick.md).
 
 Die REST-Schnittstelle ist in [`openapi.yaml`](openapi.yaml) beschrieben. Die TypeScript-Funktionen und Datentypen für Anmeldung, Kunden, Maschinen, Reservierungen und Aufträge liegen in `frontend/src/api.ts`. Vite sendet Sitzungs-Cookies mit und holt für schreibende Anfragen ein CSRF-Token.
 
@@ -157,10 +170,13 @@ Die REST-Schnittstelle ist in [`openapi.yaml`](openapi.yaml) beschrieben. Die Ty
 
 - `GET http://localhost:8080/api/health` prüft, ob das Backend antwortet.
 - `GET http://localhost:8080/api/health/database` führt `SELECT 1` gegen PostgreSQL aus.
-- Die Oberfläche zeigt den öffentlichen Maschinenkatalog. Nach der Anmeldung kann ein Benutzer seine Reservierungen und Aufträge sehen.
+- Der Maschinenkatalog lässt sich nach Kategorie, Standort und Mietzeitraum filtern. Ein Klick auf eine Maschine öffnet deren Buchungsportal; angemeldete Kunden mit verknüpftem Kundenkonto können dort eine Reservierungsanfrage senden.
+- Eine Reservierungsanfrage ist noch kein verbindlicher Auftrag: Ein Mitarbeiter bestätigt sie. Erst dann entsteht der Auftrag mit eindeutiger Nummer und Audit-Eintrag.
+- Nach der Anmeldung sieht ein Kunde im Bereich „Mein Konto“ nur die eigenen Reservierungen und Aufträge. Mitarbeiter- und Adminfunktionen werden durch die Rolle geschützt.
 - Der Login ist nötig, um persönliche Kontodaten zu schützen. Das erste Administratorkonto stammt aus den Umgebungsvariablen `BOOTSTRAP_ADMIN_EMAIL` und `BOOTSTRAP_ADMIN_PASSWORD`.
 - `app_message` und `/api/messages` sind nur ein optionales technisches Beispiel für direkte API-Tests; sie werden in der Benutzeroberfläche nicht verwendet.
-- Vollständige Formulare für Reservierungen und Mitarbeiterverwaltung sind noch nicht umgesetzt.
+- Das Admincenter öffnet sich als Dialog und ist nur für Administratoren sichtbar; es verwaltet Benutzerkonten, ersetzt aber keine vollständige Verwaltungsoberfläche für Kunden, Maschinen, Abrechnung oder den Betrieb.
+- Reservierungen ändern oder stornieren (User Story 18) sowie eine separate Mitarbeiterübersicht für Reservierungen und Aufträge (User Story 22) sind noch nicht umgesetzt.
 - Die vollständigen Schnittstellen sind in [`openapi.yaml`](openapi.yaml) dokumentiert.
 
 Der Browser spricht ausschließlich mit dem Java-Backend. Nur das Backend erhält PostgreSQL-Zugangsdaten und greift mit JDBC auf die Datenbank zu.

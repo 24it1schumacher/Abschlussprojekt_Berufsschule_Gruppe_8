@@ -21,7 +21,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         List<UserRecord> users = jdbcTemplate.query(
                 """
-                SELECT user_id, customer_id, email, password_hash, is_active, password_change_required
+                SELECT user_id, customer_id, security_version, email, password_hash, is_active, password_change_required
                 FROM app_user
                 WHERE lower(email) = lower(?)
                 """,
@@ -31,6 +31,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
                     return new UserRecord(
                             resultSet.getLong("user_id"),
                             customerId,
+                            resultSet.getLong("security_version"),
                             resultSet.getString("email"),
                             resultSet.getString("password_hash"),
                             resultSet.getBoolean("is_active"),
@@ -58,6 +59,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         return new AppUserDetails(
                 user.userId(),
                 user.customerId(),
+                user.securityVersion(),
                 user.email(),
                 user.passwordHash(),
                 user.active(),
@@ -69,6 +71,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
     private record UserRecord(
             long userId,
             Long customerId,
+            long securityVersion,
             String email,
             String passwordHash,
             boolean active,

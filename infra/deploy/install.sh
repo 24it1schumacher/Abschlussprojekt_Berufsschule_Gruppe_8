@@ -80,6 +80,7 @@ set_kv "$APP_ENV" PUBLIC_ORIGIN "https://$SITE"
 set_kv "$APP_ENV" WEB_BIND "0.0.0.0:80"
 set_kv "$APP_ENV" WEB_TLS_BIND "0.0.0.0:443"
 set_kv "$APP_ENV" COOKIE_SECURE "true"
+set_kv "$APP_ENV" SPRING_PROFILES_ACTIVE "prod"
 chown "$SVC_USER:$SVC_USER" "$PG_ENV" "$APP_ENV"
 chmod 600 "$PG_ENV" "$APP_ENV"
 APP_PW="$(get_kv "$APP_ENV" APP_DB_PASSWORD)"
@@ -101,7 +102,7 @@ fi
 say "Firewall: 80 (Zertifikat + Umleitung) und 443 (HTTPS)"
 # Hinweis: Docker veroeffentlicht Ports an ufw vorbei. Diese Regeln dokumentieren die Freigabe
 # und gelten fuer Dienste ausserhalb von Docker; die eigentliche Freigabe ist "ports:" in compose.yaml.
-if ufw status | grep -q "Status: active"; then
+if grep -q "Status: active" < <(ufw status); then
   ufw allow 80/tcp comment 'Maschinenverleih: ACME + Umleitung auf HTTPS' >/dev/null
   ufw allow 443/tcp comment 'Maschinenverleih: HTTPS' >/dev/null
   ufw status | grep -E "^(22|80|443)/tcp "

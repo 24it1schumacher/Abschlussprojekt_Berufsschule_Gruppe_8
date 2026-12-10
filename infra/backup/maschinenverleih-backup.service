@@ -1,0 +1,27 @@
+[Unit]
+Description=Maschinenverleih: Datenbanksicherung (pg_dump)
+Documentation=file:///srv/maschinenverleih/docs/nachweise/backup_restore_2026-12-10.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Vorhandener Dienstbenutzer mit Docker-Zugriff (wie beim Auto-Deployment)
+User=maschinenverleih-deploy
+Group=maschinenverleih-deploy
+SupplementaryGroups=docker
+Environment=BACKUP_DIR=/var/backups/maschinenverleih/postgres
+Environment=KEEP=7
+ExecStart=/bin/bash /srv/maschinenverleih/infra/backup/backup.sh
+TimeoutStartSec=30min
+# Haertung: schreiben nur ins Sicherungsverzeichnis
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/backups/maschinenverleih
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+# Erfolg/Fehler pruefen:
+#   systemctl status maschinenverleih-backup.service
+#   journalctl -u maschinenverleih-backup.service

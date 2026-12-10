@@ -1,0 +1,150 @@
+# Nachweis Backup & Restore der Datenbank (Issue #26), 10.12.2026
+
+Lokal getestet mit Wegwerf-Containern (`bk-test-*`, eigenes Netz `bk-test-net`).
+Auf dem VPS ist noch **nichts** installiert.
+
+## Ergebnis auf einen Blick
+
+| Prüfung | Ergebnis (gemessen) |
+|---|---|
+| Backup (`pg_dump -Fc`) einer 12-MB-Testdatenbank (50 000 Zeilen + Prüfdatensatz) | **260 KB** Dump (265 276 Byte), **0,27 s** |
+| Restore in eine getrennte Instanz (`--network none`), Prüfdatensatz lesen | **OK**, **1,9 s** inkl. Start der Testinstanz |
+| Fehlerfall A: falscher Containername | Exit-Code 1, Fehlermeldung, alte Sicherung unverändert (SHA-256 OK) |
+| Fehlerfall B: `pg_dump` bricht ab (falscher DB-Name) | Exit-Code 1, keine halbe Datei, alte Sicherung unverändert (SHA-256 OK) |
+| Rotation (Test mit `KEEP=3`) | Nur die 3 neuesten Dumps bleiben übrig, ältere werden gelöscht |
+| systemd-Units (`systemd-analyze verify`) | keine Meldungen |
+
+## Konzept
+
+| Punkt | Festlegung |
+|---|---|
+| **Was wird gesichert** | Die Anwendungsdatenbank `maschinenverleih` (Schema + Daten) als `pg_dump` im Custom-Format (komprimiert, mit `pg_restore` einzeln wiederherstellbar) |
+| **Intervall** | Täglich um 02:30 (`maschinenverleih-backup.timer`, `Persistent=true`: verpasste Läufe werden nach dem Neustart nachgeholt) |
+| **Aufbewahrung** | Die letzten 7 Sicherungen (`KEEP=7`), also 7 Tage. Ältere werden erst gelöscht, **nachdem** eine neue Sicherung erfolgreich war |
+| **Speicherort** | Host-Verzeichnis `/var/backups/maschinenverleih/postgres`, also **außerhalb** des Docker-Volumes `maschinenverleih-postgres-data`. Dateirechte 600, nur für den Dienstbenutzer lesbar |
+| **Fehlererkennung** | Exit-Code ≠ 0 und Meldung im Journal (`systemctl status`/`journalctl -u maschinenverleih-backup`). Laufzeitpunkte: `systemctl list-timers` |
+| **Schutz der letzten guten Sicherung** | Der Dump wird erst in `.…dump.part` geschrieben und mit `pg_restore --list` geprüft. Erst dann wird er per `mv` umbenannt. Bei einem Abbruch wird die `.part`-Datei gelöscht |
+| **Restore-Test** | `restore_test.sh` startet einen getrennten Container ohne Netzwerk, spielt den neuesten Dump ein und liest den Prüfdatensatz aus der Tabelle `backup_pruefung` |
+
+Dateien: `infra/backup/backup.sh`, `infra/backup/restore_test.sh`,
+`infra/backup/maschinenverleih-backup.service`, `infra/backup/maschinenverleih-backup.timer`.
+
+Auf dem Server wird der Prüfdatensatz einmalig so angelegt:
+
+```sql
+CREATE TABLE backup_pruefung (id serial PRIMARY KEY, angelegt_am timestamptz NOT NULL DEFAULT now(), notiz text NOT NULL);
+INSERT INTO backup_pruefung (notiz) VALUES ('Pruefdatensatz Issue 26');
+```
+
+## Was noch fehlt (offen)
+
+- **Offsite-Kopie (3-2-1-Regel):** Die Dumps liegen bisher nur auf derselben Platte wie der VPS. Fällt der Server aus, sind sie mit weg. Nötig ist eine Kopie auf einem anderen System, z. B. per `rsync`/`restic` auf einen zweiten Speicher.
+- **Installation auf dem VPS:** Units nach `/etc/systemd/system` kopieren, `/var/backups/maschinenverleih` anlegen (Besitzer `maschinenverleih-deploy`) und `systemctl enable --now maschinenverleih-backup.timer` ausführen. Danach einen Restore-Test mit dem echten Image `postgres:17.11-trixie` machen.
+- **Aktive Benachrichtigung** bei einem Fehler (z. B. `OnFailure=` mit Mail). Bisher steht der Fehler nur im Journal.
+- **Rollen/Globals** (`pg_dumpall --globals-only`) werden nicht gesichert. Der Restore läuft mit `--no-owner --no-acl`, die Rolle `maschinenverleih_app` muss bei einem echten Restore neu angelegt werden.
+- **Anwendungsdateien:** `.env`-Dateien, die Caddy-Zertifikate (Volume `caddy-data`) und später Mailserver und Objektspeicher (letztes Akzeptanzkriterium) gehören noch nicht zum Ablauf.
+- **Verschlüsselung** der Dumps fehlt noch. Sie wird spätestens für die Offsite-Kopie gebraucht.
+- `shellcheck` war lokal nicht installiert. Geprüft wurde nur mit `bash -n` (Syntax OK).
+
+## Testumgebung
+
+- Docker 29.10.1, Image `postgres:17-alpine` (lokal vorhanden; auf dem Server läuft `postgres:17.11-trixie`, ebenfalls Hauptversion 17)
+- Quell-DB `bk-test-db` im Netz `bk-test-net` mit eigenem Volume `bk-test-data`. Testinstanz `bk-test-restore` mit `--network none`
+- Danach entfernt: alle `bk-test-*`-Container, das Volume und das Netz. Die anderen Container auf dem Rechner wurden nicht angefasst
+- `<testdir>` = Sicherungsverzeichnis im temporären Arbeitsordner (statt `/var/backups/...`)
+
+## Rohausgabe
+
+```text
+
+### 0. Umgebung
+$ docker --version; Image
+Docker version 29.10.1, build c48360f
+postgres:17-alpine sha256:f9cf3e1f0066f0
+2026-12-10 08:07:16 CET
+
+### 1. Wegwerf-Netz und Quell-Datenbank starten
+$ docker network create bk-test-net; docker run -d --name bk-test-db --network bk-test-net ... postgres:17-alpine
+Netz bk-test-net angelegt
+bk-test-db gestartet
+127.0.0.1:5432 - accepting connections
+
+### 2. Datenbank, Testdaten und Pruefdatensatz anlegen
+$ psql ...
+ id |          angelegt_am          |                 notiz                  
+----+-------------------------------+----------------------------------------
+  1 | 2026-12-10 07:07:19.215963+00 | Pruefdatensatz Issue 26 vom 2026-12-10
+(1 row)
+
+ maschinen 
+-----------
+     50000
+(1 row)
+
+ db_groesse 
+------------
+ 12 MB
+(1 row)
+
+
+### 3. Backup
+$ DB_CONTAINER=bk-test-db ./backup.sh
+2026-12-10 08:07:19 backup: starte Dump von 'maschinenverleih' aus 'bk-test-db' nach <testdir>/maschinenverleih_2026-12-10_080719.dump
+2026-12-10 08:07:19 backup: OK: <testdir>/maschinenverleih_2026-12-10_080719.dump (260K, 0 s)
+2026-12-10 08:07:19 backup: vorhanden: 1 Sicherung(en), Aufbewahrung: 7
+Gesamtdauer (time): 0.269 s
+Exit-Code: 0
+total 260
+-rw------- 1 lasse lasse 265276 Dec 10 08:07 maschinenverleih_2026-12-10_080719.dump
+1cbbca496ba64a93b9ce52d7bf91ab5f853e27705997b6701441d533b31c2564  <testdir>/maschinenverleih_2026-12-10_080719.dump
+
+### 4. Restore in getrennte Testinstanz
+$ RESTORE_IMAGE=postgres:17-alpine CHECK_EXPECT='Pruefdatensatz Issue 26 vom 2026-12-10' ./restore_test.sh
+2026-12-10 08:07:19 restore-test: starte Testinstanz 'bk-test-restore' (postgres:17-alpine), Dump: <testdir>/maschinenverleih_2026-12-10_080719.dump
+2026-12-10 08:07:21 restore-test: Pruefabfrage: SELECT notiz FROM backup_pruefung ORDER BY id LIMIT 1
+2026-12-10 08:07:21 restore-test: Ergebnis:     Pruefdatensatz Issue 26 vom 2026-12-10
+2026-12-10 08:07:21 restore-test: OK: Restore erfolgreich in 2 s, Testinstanz wird entfernt
+Gesamtdauer (time): 1.899 s
+Exit-Code: 0
+Testinstanz bk-test-restore wurde entfernt
+
+### 5. Fehlerfall A: falscher Containername
+$ DB_CONTAINER=bk-test-gibtsnicht ./backup.sh
+2026-12-10 08:07:21 backup: FEHLER: Container 'bk-test-gibtsnicht' laeuft nicht - keine neue Sicherung, vorhandene bleiben erhalten
+Exit-Code: 1
+total 260
+drwx------ 2 lasse lasse     80 Dec 10 08:07 .
+drwx------ 3 lasse lasse     80 Dec 10 08:07 ..
+-rw------- 1 lasse lasse      0 Dec 10 08:07 .lock
+-rw------- 1 lasse lasse 265276 Dec 10 08:07 maschinenverleih_2026-12-10_080719.dump
+<testdir>/maschinenverleih_2026-12-10_080719.dump: OK
+
+### 6. Fehlerfall B: Abbruch mitten im Dump (falscher DB-Name, pg_dump scheitert)
+$ DB_CONTAINER=bk-test-db DB_NAME=gibtsnicht ./backup.sh
+2026-12-10 08:07:21 backup: starte Dump von 'gibtsnicht' aus 'bk-test-db' nach <testdir>/gibtsnicht_2026-12-10_080721.dump
+pg_dump: error: connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "gibtsnicht" does not exist
+2026-12-10 08:07:21 backup: FEHLER: pg_dump fehlgeschlagen - vorhandene Sicherungen bleiben erhalten
+Exit-Code: 1
+total 260
+drwx------ 2 lasse lasse     80 Dec 10 08:07 .
+drwx------ 3 lasse lasse     80 Dec 10 08:07 ..
+-rw------- 1 lasse lasse      0 Dec 10 08:07 .lock
+-rw------- 1 lasse lasse 265276 Dec 10 08:07 maschinenverleih_2026-12-10_080719.dump
+<testdir>/maschinenverleih_2026-12-10_080719.dump: OK
+
+### 7. Rotation (KEEP=3, vier weitere Laeufe)
+$ for i in 1..4: KEEP=3 DB_CONTAINER=bk-test-db ./backup.sh
+2026-12-10 08:07:22 backup: vorhanden: 2 Sicherung(en), Aufbewahrung: 3
+2026-12-10 08:07:24 backup: vorhanden: 3 Sicherung(en), Aufbewahrung: 3
+2026-12-10 08:07:25 backup: Rotation: maschinenverleih_2026-12-10_080719.dump geloescht
+2026-12-10 08:07:25 backup: vorhanden: 3 Sicherung(en), Aufbewahrung: 3
+2026-12-10 08:07:26 backup: Rotation: maschinenverleih_2026-12-10_080722.dump geloescht
+2026-12-10 08:07:26 backup: vorhanden: 3 Sicherung(en), Aufbewahrung: 3
+maschinenverleih_2026-12-10_080724.dump
+maschinenverleih_2026-12-10_080725.dump
+maschinenverleih_2026-12-10_080726.dump
+
+### 8. Aufraeumen
+$ docker rm -f bk-test-db; docker volume rm bk-test-data; docker network rm bk-test-net
+Uebrige bk-test-Objekte: keine (Ausgaben oben leer)
+```

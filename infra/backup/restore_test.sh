@@ -4,6 +4,8 @@
 #
 #   ./restore_test.sh                      # neuester Dump aus $BACKUP_DIR
 #   ./restore_test.sh /pfad/zu/datei.dump  # bestimmter Dump
+#   ./restore_test.sh datei.dump.gpg       # verschluesselte Kopie (z. B. auf dem Laptop):
+#                                          # wird mit dem privaten gpg-Schluessel entschluesselt
 #
 # Der Test-Container hat kein Netzwerk (--network none) und keinen Port,
 # sein Speicher wird am Ende mit dem Container geloescht.
@@ -33,7 +35,18 @@ fi
 if docker inspect "$RESTORE_CONTAINER" > /dev/null 2>&1; then
     fail "Container '$RESTORE_CONTAINER' existiert bereits - Abbruch, nichts wird ueberschrieben"
 fi
-trap 'docker rm -f "$RESTORE_CONTAINER" > /dev/null 2>&1 || true' EXIT
+plain=""
+trap 'docker rm -f "$RESTORE_CONTAINER" > /dev/null 2>&1 || true; [ -z "$plain" ] || rm -f "$plain"' EXIT
+
+# Verschluesselte Kopie: in eine temporaere Datei (nur fuer den Besitzer lesbar) entschluesseln
+if [[ "$dump" == *.gpg ]]; then
+    command -v gpg > /dev/null || fail "gpg ist nicht installiert"
+    plain="$(umask 077; mktemp)"
+    log "entschluessele $dump"
+    gpg --batch --quiet --yes --output "$plain" --decrypt "$dump" \
+        || fail "Entschluesselung fehlgeschlagen (privater Schluessel vorhanden?)"
+    dump="$plain"
+fi
 
 start=$(date +%s)
 log "starte Testinstanz '$RESTORE_CONTAINER' ($RESTORE_IMAGE), Dump: $dump"

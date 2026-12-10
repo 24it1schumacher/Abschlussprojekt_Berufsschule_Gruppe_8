@@ -12,6 +12,9 @@ Group=maschinenverleih-deploy
 SupplementaryGroups=docker
 Environment=BACKUP_DIR=/var/backups/maschinenverleih/postgres
 Environment=KEEP=7
+# Verschluesselte Kopie fuer den Abtransport: nur der OEFFENTLICHE Schluessel liegt auf dem Server
+Environment=ENCRYPT_KEY_FILE=/srv/maschinenverleih/infra/backup/backup-public-key.asc
+Environment=EXPORT_DIR=/var/backups/maschinenverleih/export
 ExecStart=/bin/bash /srv/maschinenverleih/infra/backup/backup.sh
 TimeoutStartSec=30min
 # Haertung: schreiben nur ins Sicherungsverzeichnis
